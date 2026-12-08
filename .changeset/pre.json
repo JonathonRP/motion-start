@@ -9,9 +9,13 @@
   "changesets": [
     "brave-melons-repeat",
     "bright-cats-render",
+    "bright-lions-upgrade",
     "calm-motions-react",
     "eighty-pans-sleep",
+    "fix-layout-only-outro-retention",
+    "fix-layout-snapshot-and-outro-retention",
     "fuzzy-dragons-smile",
+    "gentle-jars-shave",
     "heavy-donkeys-shout",
     "lucky-donuts-repeat",
     "lucky-pans-invite",
@@ -19,6 +23,14 @@
     "pink-donuts-attack",
     "polite-rockets-deliver",
     "proud-moons-repeat",
-    "quiet-pots-repeat"
+    "quiet-koalas-backport",
+    "quiet-pots-repeat",
+    "shaggy-otters-replay",
+    "slimy-hoops-repair",
+    "smooth-jokes-repeat",
+    "tidy-pandas-smile",
+    "tidy-pugs-export",
+    "tidy-spiders-jam",
+    "wild-poems-commit"
   ]
 }
