@@ -10,10 +10,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
+// Cypress 13's bundled Chromium predates Promise.withResolvers used by @vitejs/devtools,
+// and interactive DevTools overlays shouldn't run inside automated E2E/CI sessions.
+const enableDevtools = !process.env.CI && !process.env.CYPRESS;
 
 export default defineConfig({
 	plugins: [
-		svelteDevtools(),
+		...(enableDevtools ? [svelteDevtools()] : []),
 		tailwindcss(),
 		sveltekit({
 			// adapter-auto only supports some environments, see https://kit.svelte.dev/docs/adapter-auto for a list.
@@ -58,5 +61,5 @@ export default defineConfig({
 			exclude: ['**/node_modules/**', '**/.svelte-kit/**', '**/dist/**'],
 		},
 	},
-	devtools: { apply: 'serve', clientAuth: true }
+	...(enableDevtools ? { devtools: { apply: 'serve' as const, clientAuth: true } } : {}),
 });
