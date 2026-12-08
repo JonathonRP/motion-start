@@ -12,11 +12,11 @@ let expanded = $state(false);
 
 	<motion.div
 		layout
-		class="flex items-center gap-3 border border-border bg-background-alt p-3"
+		class="flex items-center gap-3 overflow-hidden border border-border bg-background-alt p-3"
 		style={{ borderRadius: "16px", width: expanded ? "100%" : "128px" }}
 		transition={{ type: "spring", stiffness: 260, damping: 28 }}
 	>
-		<motion.div layout class="size-12 shrink-0 rounded-xl bg-brand"></motion.div>
+		<motion.div layout class="size-12 shrink-0 bg-brand" style={{ borderRadius: "12px" }}></motion.div>
 		{#if expanded}
 			<motion.p
 				layout="position"
