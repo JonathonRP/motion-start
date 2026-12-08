@@ -9,8 +9,7 @@ import type { ResolvedValues } from '../../types.js';
 import { buildTransform } from './build-transform.js';
 import { isCSSVariableName } from '../../dom/utils/is-css-variable.js';
 import { transformProps } from './transform.js';
-import { getValueAsType } from '../../dom/value-types/get-as-type.js';
-import { numberValueTypes } from '../../dom/value-types/number.js';
+import { buildTransformOrigin, formatStyleValue } from '../../dom/dirty-slots.js';
 
 export function buildHTMLStyles(
 	state: HTMLRenderState,
@@ -41,7 +40,7 @@ export function buildHTMLStyles(
 			continue;
 		} else {
 			// Convert the value to its default value type, ie 0 -> "0px"
-			const valueAsType = getValueAsType(value, numberValueTypes[key]);
+			const valueAsType = formatStyleValue(key, value);
 
 			if (key.startsWith('origin')) {
 				// If this is a transform origin, flag and enable further transform-origin processing
@@ -70,7 +69,6 @@ export function buildHTMLStyles(
 	 * undefined origins.
 	 */
 	if (hasTransformOrigin) {
-		const { originX = '50%', originY = '50%', originZ = 0 } = transformOrigin;
-		style.transformOrigin = `${originX} ${originY} ${originZ}`;
+		style.transformOrigin = buildTransformOrigin(latestValues);
 	}
 }

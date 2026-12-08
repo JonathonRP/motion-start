@@ -15,6 +15,14 @@ import { SubscriptionManager } from '../utils/subscription-manager.js';
 import { motionValue, type MotionValue } from '../value/index.js';
 import { isMotionValue } from '../value/utils/is-motion-value.js';
 import { transformProps } from './html/utils/transform.js';
+import {
+	DIRTY_FULL,
+	DIRTY_SVG_PATH,
+	DIRTY_TRANSFORM,
+	DIRTY_TRANSFORM_ORIGIN,
+	isOriginKey,
+	isSVGPathKey,
+} from './dom/dirty-slots.js';
 import type { ResolvedValues, VisualElementEventCallbacks, VisualElementOptions } from './types.js';
 import type { AnimationState } from './utils/animation-state.js';
 import {
@@ -149,29 +157,14 @@ export abstract class VisualElement<
 	abstract readValueFromInstance(instance: Instance, key: string, options: Options): string | number | null | undefined;
 
 	/**
-	 * When a value has been removed from the VisualElement we use this to remove
-	 * it from the inherting class' unique render state.
+	 * Apply only the slots and keys marked dirty since the last render.
 	 */
-	abstract removeValueFromRenderState(key: string, renderState: RenderState): void;
+	abstract renderDirty(instance: Instance, dirtySlots: number, dirtyKeys: ReadonlySet<string>): void;
 
 	/**
-	 * Run before a React or VisualElement render, builds the latest motion
-	 * values into an Instance-specific format. For example, HTMLVisualElement
-	 * will use this step to build `style` and `var` values.
+	 * Rebuild and apply all latest values (and projection styles, if active) to the Instance.
 	 */
-	abstract build(renderState: RenderState, latestValues: ResolvedValues, props: MotionProps): void;
-
-	/**
-	 * Apply the built values to the Instance. For example, HTMLElements will have
-	 * styles applied via `setProperty` and the style attribute, whereas SVGElements
-	 * will have values applied to attributes.
-	 */
-	abstract renderInstance(
-		instance: Instance,
-		renderState: RenderState,
-		styleProp?: MotionStyle,
-		projection?: IProjectionNode<unknown>
-	): void;
+	abstract renderFull(instance: Instance): void;
 
 	/**
 	 * If the component child is provided as a motion value, handle subscriptions
@@ -227,6 +220,16 @@ export abstract class VisualElement<
 	 * MotionValues.
 	 */
 	latestValues: ResolvedValues;
+
+	/**
+	 * Bitmask of dirty composite slots (transform, transformOrigin, SVG path, full).
+	 */
+	protected dirtySlots = 0;
+
+	/**
+	 * Individual non-composite value keys dirtied since the last render.
+	 */
+	protected dirtyKeys = new Set<string>();
 
 	/**
 	 * Determine what role this visual element should take in the variant tree.
@@ -460,6 +463,8 @@ export abstract class VisualElement<
 			this.props,
 			this.presenceContext
 		);
+		this.dirtySlots = 0;
+		this.dirtyKeys.clear();
 	}
 
 	unmount() {
@@ -468,6 +473,8 @@ export abstract class VisualElement<
 		this.projection = undefined;
 		cancelFrame(this.notifyUpdate);
 		cancelFrame(this.render);
+		this.dirtySlots = 0;
+		this.dirtyKeys.clear();
 		this.valueSubscriptions.forEach((remove) => remove());
 		this.valueSubscriptions.clear();
 		this.removeFromVariantTree?.();
@@ -496,6 +503,7 @@ export abstract class VisualElement<
 
 		const removeOnChange = value.on('change', (latestValue: string | number) => {
 			this.latestValues[key] = latestValue;
+			this.markDirty(key);
 
 			this.props.onUpdate && frame.preRender(this.notifyUpdate);
 
@@ -558,14 +566,46 @@ export abstract class VisualElement<
 		}
 	}
 
-	triggerBuild() {
-		this.build(this.renderState, this.latestValues, this.props);
+	protected markDirty(key: string) {
+		if (key === 'transform' || transformProps.has(key)) {
+			this.dirtySlots |= DIRTY_TRANSFORM;
+		} else if (key === 'transformOrigin' || isOriginKey(key)) {
+			this.dirtySlots |= DIRTY_TRANSFORM_ORIGIN;
+		} else if (isSVGPathKey(key)) {
+			this.dirtySlots |= DIRTY_SVG_PATH;
+		} else {
+			this.dirtyKeys.add(key);
+		}
+	}
+
+	protected isProjectionDriven(): boolean {
+		const p = this.projection;
+		if (!p) return false;
+		const opts = p.options;
+		return Boolean(
+			opts.layout ||
+				opts.layoutId !== undefined ||
+				opts.alwaysMeasureLayout ||
+				opts.layoutRoot ||
+				p.hasProjected ||
+				p.projectionDelta ||
+				p.needsReset ||
+				!p.isVisible
+		);
 	}
 
 	render = () => {
 		if (!this.current) return;
-		this.triggerBuild();
-		this.renderInstance(this.current, this.renderState, this.props.style, this.projection);
+		const slots = this.dirtySlots;
+		this.dirtySlots = 0;
+
+		if (this.isProjectionDriven() || (slots & DIRTY_FULL) !== 0 || (slots === 0 && this.dirtyKeys.size === 0)) {
+			this.dirtyKeys.clear();
+			this.renderFull(this.current);
+		} else {
+			this.renderDirty(this.current, slots, this.dirtyKeys);
+			this.dirtyKeys.clear();
+		}
 	};
 
 	private renderScheduledAt = 0.0;
@@ -575,6 +615,11 @@ export abstract class VisualElement<
 			this.renderScheduledAt = now;
 			frame.render(this.render, false, true);
 		}
+	};
+
+	scheduleFullRender = () => {
+		this.dirtySlots |= DIRTY_FULL;
+		this.scheduleRender();
 	};
 
 	/**
@@ -592,6 +637,7 @@ export abstract class VisualElement<
 
 	setStaticValue(key: string, value: string | number) {
 		this.latestValues[key] = value;
+		this.markDirty(key);
 	}
 
 	/**
@@ -600,6 +646,7 @@ export abstract class VisualElement<
 	 */
 	update(props: MotionProps, presenceContext: PresenceContext | null) {
 		if (props.transformTemplate || this.props.transformTemplate) {
+			this.dirtySlots |= DIRTY_TRANSFORM;
 			this.scheduleRender();
 		}
 
@@ -690,7 +737,11 @@ export abstract class VisualElement<
 			if (existingValue) this.removeValue(key);
 			this.bindToMotionValue(key, value);
 			this.values.set(key, value);
-			this.latestValues[key] = value.get();
+			const latest = value.get();
+			this.latestValues[key] = latest;
+			if (latest !== undefined) {
+				this.markDirty(key);
+			}
 		}
 	}
 
@@ -705,7 +756,7 @@ export abstract class VisualElement<
 			this.valueSubscriptions.delete(key);
 		}
 		delete this.latestValues[key];
-		this.removeValueFromRenderState(key, this.renderState);
+		this.markDirty(key);
 	}
 
 	/**

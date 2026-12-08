@@ -6,6 +6,9 @@ import { frame } from '../../frameloop/index.js';
 import type { ResolvedValues, VisualElementOptions } from '../types.js';
 import { motionValue, type MotionValue } from '../../value/index.js';
 import { isMotionValue } from '../../value/utils/is-motion-value.js';
+import { DIRTY_SVG_PATH, DIRTY_TRANSFORM, DIRTY_TRANSFORM_ORIGIN } from '../dom/dirty-slots.js';
+import type { IProjectionNode } from '../../projection/node/types.js';
+import { nextFrame } from '../../test-utils/component-test-utils.js';
 
 class TestVisualElement extends VisualElement<HTMLElement, {}, {}> {
 	type = 'html';
@@ -42,11 +45,16 @@ class TestVisualElement extends VisualElement<HTMLElement, {}, {}> {
 		return undefined;
 	}
 
-	removeValueFromRenderState() {}
+	dirtyCalls: Array<{ slots: number; keys: string[] }> = [];
+	fullCalls = 0;
 
-	build() {}
+	renderDirty(_instance: HTMLElement, dirtySlots: number, dirtyKeys: ReadonlySet<string>) {
+		this.dirtyCalls.push({ slots: dirtySlots, keys: Array.from(dirtyKeys) });
+	}
 
-	renderInstance() {}
+	renderFull() {
+		this.fullCalls++;
+	}
 }
 
 function createVisualElement(props: MotionProps = {}, latestValues: ResolvedValues = {}) {
@@ -180,5 +188,122 @@ describe('VisualElement.bindToMotionValue', () => {
 		} finally {
 			frameRenderSpy.mockRestore();
 		}
+	});
+});
+
+describe('VisualElement dirty-slot scheduling and projection gate', () => {
+	it('classifies dirty keys into transform, transformOrigin, SVG path, and regular keys', () => {
+		const el = document.createElement('div');
+		const ve = createVisualElement();
+		const x = motionValue(0);
+		const originX = motionValue(0.5);
+		const pathLength = motionValue(0);
+		const opacity = motionValue(1);
+
+		ve.mount(el);
+		ve.addValue('x', x);
+		ve.addValue('originX', originX);
+		ve.addValue('pathLength', pathLength);
+		ve.addValue('opacity', opacity);
+		ve.render();
+		ve.dirtyCalls.length = 0;
+
+		x.set(10);
+		ve.render();
+		expect(ve.dirtyCalls).toEqual([{ slots: DIRTY_TRANSFORM, keys: [] }]);
+
+		ve.dirtyCalls.length = 0;
+		originX.set(0.2);
+		ve.render();
+		expect(ve.dirtyCalls).toEqual([{ slots: DIRTY_TRANSFORM_ORIGIN, keys: [] }]);
+
+		ve.dirtyCalls.length = 0;
+		pathLength.set(0.5);
+		ve.render();
+		expect(ve.dirtyCalls).toEqual([{ slots: DIRTY_SVG_PATH, keys: [] }]);
+
+		ve.dirtyCalls.length = 0;
+		opacity.set(0.5);
+		ve.render();
+		expect(ve.dirtyCalls).toEqual([{ slots: 0, keys: ['opacity'] }]);
+
+		ve.unmount();
+	});
+
+	it('falls back to renderFull when explicit render() is called with no dirty state or after scheduleFullRender()', async () => {
+		const el = document.createElement('div');
+		const ve = createVisualElement();
+		ve.mount(el);
+
+		ve.render();
+		expect(ve.fullCalls).toBe(1);
+		expect(ve.dirtyCalls).toEqual([]);
+
+		const opacity = motionValue(1);
+		ve.addValue('opacity', opacity);
+		ve.render();
+		ve.dirtyCalls.length = 0;
+		ve.fullCalls = 0;
+
+		opacity.set(0.5);
+		ve.scheduleFullRender();
+		await nextFrame();
+
+		expect(ve.fullCalls).toBe(1);
+		expect(ve.dirtyCalls).toEqual([]);
+
+		ve.unmount();
+	});
+
+	it('marks dirty on setStaticValue and transformTemplate prop changes', () => {
+		const el = document.createElement('div');
+		const ve = createVisualElement();
+		ve.mount(el);
+
+		ve.setStaticValue('rotate', 30);
+		ve.render();
+		expect(ve.dirtyCalls).toEqual([{ slots: DIRTY_TRANSFORM, keys: [] }]);
+
+		ve.dirtyCalls.length = 0;
+		ve.update({ transformTemplate: (_v, gen) => gen }, null);
+		ve.render();
+		expect(ve.dirtyCalls).toEqual([{ slots: DIRTY_TRANSFORM, keys: [] }]);
+
+		ve.unmount();
+	});
+
+	it('routes through renderFull when projection is active and renderDirty when projection is inert', () => {
+		const el = document.createElement('div');
+		const ve = createVisualElement();
+		const opacity = motionValue(1);
+		ve.mount(el);
+		ve.addValue('opacity', opacity);
+		ve.render();
+		ve.dirtyCalls.length = 0;
+		ve.fullCalls = 0;
+
+		ve.projection = {
+			options: {},
+			isVisible: true,
+			needsReset: false,
+			hasProjected: false,
+			projectionDelta: undefined,
+			mount: vi.fn(),
+			unmount: vi.fn(),
+		} as unknown as IProjectionNode<unknown>;
+
+		opacity.set(0.8);
+		ve.render();
+		expect(ve.dirtyCalls).toEqual([{ slots: 0, keys: ['opacity'] }]);
+		expect(ve.fullCalls).toBe(0);
+
+		ve.dirtyCalls.length = 0;
+		ve.projection.isVisible = false;
+		opacity.set(0.6);
+		ve.render();
+		expect(ve.fullCalls).toBe(1);
+		expect(ve.dirtyCalls).toEqual([]);
+
+		ve.unmount();
 	});
 });

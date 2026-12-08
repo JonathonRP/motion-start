@@ -28,10 +28,5 @@ export abstract class DOMVisualElement<
 		return props.style ? (props.style[key as keyof MotionStyle] as string) : undefined;
 	}
 
-	removeValueFromRenderState(key: string, { vars, style }: HTMLRenderState): void {
-		delete vars[key];
-		delete style[key];
-	}
-
 	KeyframeResolver = DOMKeyframesResolver;
 }

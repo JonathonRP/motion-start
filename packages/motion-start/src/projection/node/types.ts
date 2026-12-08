@@ -92,6 +92,7 @@ export interface IProjectionNode<I> {
 	unblockUpdate(): void;
 	isUpdating: boolean;
 	needsReset: boolean;
+	hasProjected: boolean;
 	startUpdate(): void;
 	willUpdate(notifyListeners?: boolean): void;
 	didUpdate(): void;
