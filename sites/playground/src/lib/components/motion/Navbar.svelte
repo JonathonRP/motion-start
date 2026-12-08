@@ -9,7 +9,7 @@
     GalleryVerticalEnd,
   } from "lucide-svelte";
   //    Shadcn Components
-  import * as Tooltip from "$lib/components/ui/tooltip";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.ts";
   //   Major Components
   import { Dock, DockIcon } from "./Dock";
 

@@ -1,6 +1,6 @@
 import { tv, type VariantProps } from 'tailwind-variants';
 import Root from './button.svelte';
-import type { WithElementRef } from '$lib/utils';
+import type { WithElementRef } from '#lib/utils.ts';
 import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
 const buttonVariants = tv({

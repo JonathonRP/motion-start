@@ -1,6 +1,6 @@
 <script lang="ts">
     import { motion, AnimatePresence } from "motion-start";
-    import Box from "$lib/components/Box.svelte";
+    import Box from "#lib/components/Box.svelte";
 
     let showWithLayout = true;
     let showWithoutLayout = true;

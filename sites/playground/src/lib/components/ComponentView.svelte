@@ -2,8 +2,8 @@
 
 <script lang="ts">
 import type { HTMLAttributes } from 'svelte/elements';
-import { cn } from '$lib/utils';
-import { Button } from '$lib/components/ui/button';
+import { cn } from '#lib/utils.ts';
+import { Button } from '#lib/components/ui/button/index.ts';
 
 type $$Props = HTMLAttributes<HTMLDivElement>;
 let className: $$Props['class'] = undefined;

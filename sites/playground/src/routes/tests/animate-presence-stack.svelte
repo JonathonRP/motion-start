@@ -1,5 +1,5 @@
 <script lang="ts">
-import Card from '$lib/components/Card.svelte';
+import Card from '#lib/components/Card.svelte';
 import { AnimatePresence } from 'motion-start';
 
 let index = $state(0);

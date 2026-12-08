@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { motion, AnimatePresence } from "motion-start";
-	import Box from "$lib/components/Box.svelte";
+	import Box from "#lib/components/Box.svelte";
 
 	let count1 = $state(0);
 	let count2 = $state(0);

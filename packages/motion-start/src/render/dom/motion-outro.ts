@@ -607,7 +607,18 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 						pendingLayoutUpdates.set(motionNode, finalProjectionRoot);
 					}
 				}
-				finish(completedExit);
+				// Svelte 5.60+ invokes zero-duration outro `tick(0)` synchronously
+				// inside the block effect's `pause_effect` loop (outside
+				// `without_reactive_context`), before sibling/child outros have called
+				// `context.begin()`. Deferring `finish()` to a microtask keeps
+				// `layoutInvalidation.invalidate()` and `onExitComplete` outside the
+				// render reaction and preserves `activeOutros` / `pendingExitFinish`
+				// while the rest of the exiting subtree initializes.
+				if (duration === 0) {
+					queueMicrotask(() => finish(completedExit));
+				} else {
+					finish(completedExit);
+				}
 			}
 		},
 	};

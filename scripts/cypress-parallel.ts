@@ -235,6 +235,7 @@ export async function startOwnedServer({
 		[nodeExecutable, viteCli, 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
 		{
 			cwd: playgroundRoot,
+			env: { ...process.env, CYPRESS: '1' },
 			stdout: 'pipe',
 			stderr: 'pipe',
 		}
