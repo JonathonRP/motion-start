@@ -4,7 +4,7 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import type { SpringOptions } from '../animation/types.js';
-import { type MainThreadAnimation, animateValue } from '../animation/animators/MainThreadAnimation.js';
+import { type JSAnimation, animateValue } from '../animation/animators/JSAnimation.js';
 import { useMotionConfigContext } from '../context/MotionConfigContext.svelte.js';
 import { frame, frameData } from '../frameloop/index.js';
 import type { MotionValue } from './index.js';
@@ -41,7 +41,7 @@ function toNumber(v: string | number) {
 export const useSpring = (source: MotionValue | number, config: MaybeGetter<SpringOptions> = {}) => {
 	const { isStatic } = useMotionConfigContext();
 
-	let activeSpringAnimation: MainThreadAnimation<number> | null = null;
+	let activeSpringAnimation: JSAnimation<number> | null = null;
 
 	const initialValue = isMotionValue(source) ? toNumber(source.get()) : source;
 

@@ -1,5 +1,5 @@
-/** 
-based on framer-motion@11.11.11,
+/**
+based on motion@12,
 Copyright (c) 2018 Framer B.V.
 */
 
@@ -7,9 +7,7 @@ import type { ProgressTimeline } from '../render/dom/scroll/observe.js';
 import { supportsScrollTimeline } from '../render/dom/scroll/supports.js';
 import type { AnimationPlaybackControls } from './types.js';
 
-type PropNames = 'time' | 'speed' | 'duration' | 'attachTimeline' | 'startTime';
-
-export class GroupPlaybackControls implements AnimationPlaybackControls {
+export class GroupAnimation implements Omit<AnimationPlaybackControls, 'then'> {
 	animations: AnimationPlaybackControls[];
 
 	constructor(animations: Array<AnimationPlaybackControls | undefined>) {
@@ -26,26 +24,26 @@ export class GroupPlaybackControls implements AnimationPlaybackControls {
 		return Promise.all(this.animations.map((animation) => animation.finished ?? animation)).then(() => undefined);
 	}
 
-	then(onResolve: VoidFunction, onReject?: VoidFunction) {
-		return this.finished.then(onResolve).catch(onReject);
+	/**
+	 * Polling interface for functional properties.
+	 */
+	getAll<K extends keyof AnimationPlaybackControls>(propName: K): AnimationPlaybackControls[K] | undefined {
+		return this.animations[0]?.[propName];
 	}
 
-	private getTimeValue() {
-		return this.animations[0]?.time;
-	}
-
-	private getNumberValue(propName: 'speed' | 'startTime') {
-		const value = this.animations[0]?.[propName];
-		return value as number | null | undefined;
+	setAll<K extends 'time' | 'speed'>(propName: K, newValue: AnimationPlaybackControls[K]) {
+		for (let i = 0; i < this.animations.length; i++) {
+			this.animations[i][propName] = newValue;
+		}
 	}
 
 	attachTimeline(
 		timeline: ProgressTimeline,
-		fallback: ((animation: AnimationPlaybackControls) => VoidFunction) | undefined
+		fallback?: (animation: AnimationPlaybackControls) => VoidFunction
 	): VoidFunction {
 		const subscriptions = this.animations.map((animation) => {
 			if (supportsScrollTimeline() && animation.attachTimeline) {
-				return animation.attachTimeline(timeline, undefined);
+				return animation.attachTimeline(timeline, fallback);
 			} else {
 				return fallback && fallback(animation);
 			}
@@ -60,27 +58,27 @@ export class GroupPlaybackControls implements AnimationPlaybackControls {
 	}
 
 	get time() {
-		return this.getTimeValue() ?? 0;
+		return this.getAll('time') ?? 0;
 	}
 
 	set time(time: number) {
-		for (let i = 0; i < this.animations.length; i++) {
-			this.animations[i].time = time;
-		}
+		this.setAll('time', time);
 	}
 
 	get speed() {
-		return this.getNumberValue('speed') ?? 1;
+		return this.getAll('speed') ?? 1;
 	}
 
 	set speed(speed: number) {
-		for (let i = 0; i < this.animations.length; i++) {
-			this.animations[i].speed = speed;
-		}
+		this.setAll('speed', speed);
+	}
+
+	get state(): AnimationPlayState {
+		return this.getAll('state') ?? 'idle';
 	}
 
 	get startTime() {
-		return this.getNumberValue('startTime') ?? null;
+		return this.getAll('startTime') ?? null;
 	}
 
 	get duration() {
@@ -91,8 +89,12 @@ export class GroupPlaybackControls implements AnimationPlaybackControls {
 		return max;
 	}
 
-	private runAll(methodName: keyof Omit<AnimationPlaybackControls, PropNames | 'then' | 'state' | 'finished'>) {
+	private runAll(methodName: 'play' | 'pause' | 'stop' | 'cancel' | 'complete') {
 		this.animations.forEach((controls) => controls[methodName]());
+	}
+
+	flatten() {
+		this.animations.forEach((controls) => controls.flatten?.());
 	}
 
 	play() {
@@ -103,7 +105,7 @@ export class GroupPlaybackControls implements AnimationPlaybackControls {
 		this.runAll('pause');
 	}
 
-	// Bound to accomodate common `return animation.stop` pattern
+	// Bound to accommodate common `return animation.stop` pattern
 	stop = () => this.runAll('stop');
 
 	cancel() {

@@ -1,28 +1,31 @@
-/** 
-based on framer-motion@11.11.11,
+/**
+based on motion@12,
 Copyright (c) 2018 Framer B.V.
 */
 
-import {
-	KeyframeResolver as DefaultKeyframeResolver,
-	type ResolvedKeyframes,
-} from '../../render/utils/KeyframesResolver.js';
-import { spring } from '../generators/spring/index.js';
-import { inertia } from '../generators/inertia.js';
-import { keyframes as keyframesGeneratorFactory } from '../generators/keyframes.js';
-import type { ValueAnimationOptions, ValueAnimationOptionsWithRenderContext } from '../types.js';
-import { BaseAnimation } from './BaseAnimation.js';
-import type { AnimationState, KeyframeGenerator } from '../generators/types.js';
-import { pipe } from '../../utils/pipe.js';
-import { mix } from '../../utils/mix/index.js';
-import { calcGeneratorDuration } from '../generators/utils/calc-duration.js';
-import type { DriverControls } from './drivers/types.js';
-import { millisecondsToSeconds, secondsToMilliseconds } from '../../utils/time-conversion.js';
+import { time } from '../../frameloop/sync-time.js';
+import type { ResolvedKeyframes } from '../../render/utils/KeyframesResolver.js';
 import { clamp } from '../../utils/clamp.js';
 import { invariant } from '../../utils/errors.js';
-import { frameloopDriver } from './drivers/driver-frameloop.js';
-import { getFinalKeyframe } from './waapi/utils/get-final-keyframe.js';
+import { mix } from '../../utils/mix/index.js';
+import { pipe } from '../../utils/pipe.js';
+import { millisecondsToSeconds, secondsToMilliseconds } from '../../utils/time-conversion.js';
+import { inertia } from '../generators/inertia.js';
+import { keyframes as keyframesGeneratorFactory } from '../generators/keyframes.js';
+import { spring } from '../generators/spring/index.js';
+import type { AnimationState, KeyframeGenerator } from '../generators/types.js';
+import { calcGeneratorDuration } from '../generators/utils/calc-duration.js';
 import { isGenerator } from '../generators/utils/is-generator.js';
+import type {
+	AnimationPlaybackControls,
+	RepeatType,
+	ValueAnimationOptions,
+	ValueAnimationOptionsWithRenderContext,
+} from '../types.js';
+import { WithPromise } from '../utils/WithPromise.js';
+import { frameloopDriver } from './drivers/driver-frameloop.js';
+import type { DriverControls } from './drivers/types.js';
+import { getFinalKeyframe } from './waapi/utils/get-final-keyframe.js';
 
 type GeneratorFactory = (options: ValueAnimationOptions<any>) => KeyframeGenerator<any>;
 
@@ -36,105 +39,101 @@ const generators: { [key: string]: GeneratorFactory } = {
 
 const percentToProgress = (percent: number) => percent / 100;
 
-interface ResolvedData<T extends string | number> {
-	generator: KeyframeGenerator<T>;
-	mirroredGenerator: KeyframeGenerator<T> | undefined;
-	mapPercentToKeyframes: ((v: number) => T) | undefined;
-
-	/**
-	 * Duration of the animation as calculated by the generator.
-	 */
-	calculatedDuration: number;
-
-	/**
-	 * Duration of the animation plus repeatDelay.
-	 */
-	resolvedDuration: number;
-
-	/**
-	 * Total duration of the animation including repeats.
-	 */
-	totalDuration: number;
+interface ValueAnimationOptionsWithDefaults<T extends string | number>
+	extends ValueAnimationOptionsWithRenderContext<T> {
+	autoplay: boolean;
+	delay: number;
+	repeat: number;
+	repeatDelay: number;
+	repeatType: RepeatType;
 }
 
 /**
- * Animation that runs on the main thread. Designed to be WAAPI-spec in the subset of
- * features we expose publically. Mostly the compatibility is to ensure visual identity
- * between both WAAPI and main thread animations.
+ * Pure JavaScript animation driver for keyframes, spring, and inertia animations.
+ * Designed to match the WAAPI playback controls subset we expose publicly.
  */
-export class MainThreadAnimation<T extends string | number> extends BaseAnimation<T, ResolvedData<T>> {
-	/**
-	 * The driver that's controlling the animation loop. Normally this is a requestAnimationFrame loop
-	 * but in tests we can pass in a synchronous loop.
-	 */
+export class JSAnimation<T extends string | number> extends WithPromise implements AnimationPlaybackControls {
+	private options: ValueAnimationOptionsWithDefaults<T>;
+
 	private driver?: DriverControls;
 
-	/**
-	 * The time at which the animation was paused.
-	 */
 	private holdTime: number | null = null;
 
-	/**
-	 * The time at which the animation was cancelled.
-	 */
 	private cancelTime: number | null = null;
 
-	/**
-	 * The current time of the animation.
-	 */
 	private currentTime = 0;
 
-	/**
-	 * Playback speed as a factor. 0 would be stopped, -1 reverse and 2 double speed.
-	 */
 	private playbackSpeed = 1;
 
-	/**
-	 * The state of the animation to apply when the animation is resolved. This
-	 * allows calls to the public API to control the animation before it is resolved,
-	 * without us having to resolve it first.
-	 */
-	private pendingPlayState: AnimationPlayState = 'running';
+	private isStopped = false;
 
-	/**
-	 * The time at which the animation was started.
-	 */
+	private createdAt: number;
+
+	private generator!: KeyframeGenerator<T>;
+
+	private mirroredGenerator: KeyframeGenerator<T> | undefined;
+
+	private mapPercentToKeyframes: ((v: number) => T) | undefined;
+
+	private calculatedDuration = 0;
+
+	private resolvedDuration = 0;
+
+	private totalDuration = 0;
+
 	startTime: number | null = null;
 
-	constructor(options: ValueAnimationOptions<T>) {
-		super(options);
+	state: AnimationPlayState = 'idle';
 
-		const { name, motionValue, element, keyframes } = this.options;
+	constructor({
+		autoplay = true,
+		delay = 0,
+		type = 'keyframes',
+		repeat = 0,
+		repeatDelay = 0,
+		repeatType = 'loop',
+		...options
+	}: ValueAnimationOptionsWithRenderContext<T>) {
+		super();
 
-		const KeyframeResolver = element?.KeyframeResolver || DefaultKeyframeResolver;
+		this.createdAt = time.now();
 
-		const onResolved = (resolvedKeyframes: ResolvedKeyframes<T>, finalKeyframe: T) =>
-			this.onKeyframesResolved(resolvedKeyframes, finalKeyframe);
+		this.options = {
+			autoplay,
+			delay,
+			type,
+			repeat,
+			repeatDelay,
+			repeatType,
+			...options,
+		};
 
-		this.resolver = new KeyframeResolver(keyframes, onResolved, name, motionValue, element);
+		this.initPlayback();
 
-		this.resolver.scheduleResolve();
-	}
-
-	flatten() {
-		super.flatten();
-
-		// If we've already resolved the animation, re-initialise it
-		if (this._resolved) {
-			Object.assign(this._resolved, this.initPlayback(this._resolved.keyframes));
+		if (autoplay) {
+			this.play();
+		} else {
+			this.pause();
 		}
 	}
 
-	protected initPlayback(keyframes: ResolvedKeyframes<T>) {
+	flatten() {
+		this.options.type = 'keyframes';
+		this.options.ease = 'linear';
+		this.initPlayback();
+	}
+
+	private initPlayback() {
 		const { type = 'keyframes', repeat = 0, repeatDelay = 0, repeatType, velocity = 0 } = this.options;
+		let keyframes = this.options.keyframes as ResolvedKeyframes<T>;
 
 		const generatorFactory = isGenerator(type)
 			? type
 			: (type !== false ? generators[type] : undefined) || keyframesGeneratorFactory;
 
 		/**
-		 * If our generator doesn't support mixing numbers, we need to replace keyframes with
-		 * [0, 100] and then make a function that maps that to the actual keyframes.
+		 * If our generator doesn't support mixing non-numbers, replace keyframes with
+		 * [0, 100] and map that back to the actual keyframes.
 		 *
 		 * 100 is chosen instead of 1 as it works nicer with spring animations.
 		 */
@@ -184,26 +183,12 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 		const resolvedDuration = calculatedDuration + repeatDelay;
 		const totalDuration = resolvedDuration * (repeat + 1) - repeatDelay;
 
-		return {
-			generator,
-			mirroredGenerator,
-			mapPercentToKeyframes,
-			calculatedDuration,
-			resolvedDuration,
-			totalDuration,
-		};
-	}
-
-	onPostResolved() {
-		const { autoplay = true } = this.options;
-
-		this.play();
-
-		if (this.pendingPlayState === 'paused' || !autoplay) {
-			this.pause();
-		} else {
-			this.state = this.pendingPlayState;
-		}
+		this.generator = generator;
+		this.mirroredGenerator = mirroredGenerator;
+		this.mapPercentToKeyframes = mapPercentToKeyframes;
+		this.calculatedDuration = calculatedDuration;
+		this.resolvedDuration = resolvedDuration;
+		this.totalDuration = totalDuration;
 	}
 
 	/**
@@ -221,29 +206,13 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 		}
 	}
 
-	tick(timestamp: number, sample = false) {
-		const { resolved } = this;
+	tick(timestamp: number, sample = false): AnimationState<T> {
+		const { generator, mirroredGenerator, mapPercentToKeyframes, calculatedDuration, totalDuration, resolvedDuration } =
+			this;
 
-		// If the animations has failed to resolve, return the final keyframe.
-		if (!resolved) {
-			const { keyframes } = this.options;
-			return { done: true, value: keyframes[keyframes.length - 1] };
-		}
-
-		const {
-			finalKeyframe,
-			generator,
-			mirroredGenerator,
-			mapPercentToKeyframes,
-			keyframes,
-			calculatedDuration,
-			totalDuration,
-			resolvedDuration,
-		} = resolved;
+		const { keyframes, finalKeyframe, delay, repeat, repeatType, repeatDelay, onUpdate } = this.options;
 
 		if (this.startTime === null) return generator.next(0);
-
-		const { delay, repeat, repeatType, repeatDelay, onUpdate } = this.options;
 
 		/**
 		 * requestAnimationFrame timestamps can come through as lower than
@@ -269,7 +238,7 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 		const isInDelayPhase = this.speed >= 0 ? timeWithoutDelay < 0 : timeWithoutDelay > totalDuration;
 		this.currentTime = Math.max(timeWithoutDelay, 0);
 
-		// If this animation has finished, set the current time  to the total duration.
+		// If this animation has finished, set the current time to the total duration.
 		if (this.state === 'finished' && this.holdTime === null) {
 			this.currentTime = totalDuration;
 		}
@@ -313,7 +282,6 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 			/**
 			 * Reverse progress if we're not running in "normal" direction
 			 */
-
 			const isOddIteration = Boolean(currentIteration % 2);
 			if (isOddIteration) {
 				if (repeatType === 'reverse') {
@@ -364,11 +332,8 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 		return state;
 	}
 
-	state: AnimationPlayState = 'idle';
-
 	get duration() {
-		const { resolved } = this;
-		return resolved ? millisecondsToSeconds(resolved.calculatedDuration) : 0;
+		return millisecondsToSeconds(this.calculatedDuration);
 	}
 
 	get time() {
@@ -409,15 +374,6 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 	}
 
 	play() {
-		if (!this.resolver.isScheduled) {
-			this.resolver.resume();
-		}
-
-		if (!this._resolved) {
-			this.pendingPlayState = 'running';
-			return;
-		}
-
 		if (this.isStopped) return;
 
 		const { driver = frameloopDriver, onPlay, startTime } = this.options;
@@ -432,17 +388,17 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 
 		/**
 		 * The finished check must come first: teardown() nulls startTime when an
-		 * animation finishes, so the `!this.startTime` branch would otherwise
+		 * animation finishes, so the `this.startTime === null` branch would otherwise
 		 * rebuild it from the now-stale creation time and the animation would
 		 * immediately be "finished" again.
 		 */
 		if (this.state === 'finished') {
-			this.updateFinishedPromise();
+			this.updateFinished();
 			this.startTime = now;
 		} else if (this.holdTime !== null) {
 			this.startTime = now - this.holdTime;
-		} else if (!this.startTime) {
-			this.startTime = startTime ?? this.calcStartTime();
+		} else if (this.startTime === null) {
+			this.startTime = startTime ?? this.createdAt;
 		}
 
 		/**
@@ -450,7 +406,7 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 		 * of the animation rather than the beginning.
 		 */
 		if (this.state === 'finished' && this.speed < 0) {
-			this.startTime += this._resolved.calculatedDuration;
+			this.startTime += this.calculatedDuration;
 		}
 
 		this.cancelTime = this.startTime;
@@ -466,21 +422,15 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 	}
 
 	pause() {
-		if (!this._resolved) {
-			this.pendingPlayState = 'paused';
-			return;
-		}
-
 		this.state = 'paused';
 		this.holdTime = this.currentTime ?? 0;
 	}
 
 	/**
 	 * This method is bound to the instance to fix a pattern where
-	 * animation.stop is returned as a reference from a useEffect.
+	 * animation.stop is returned as a reference from an effect.
 	 */
 	stop = () => {
-		this.resolver.cancel();
 		this.isStopped = true;
 		if (this.state === 'idle') return;
 		this.teardown();
@@ -493,7 +443,7 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 			this.play();
 		}
 
-		this.pendingPlayState = this.state = 'finished';
+		this.state = 'finished';
 		this.holdTime = null;
 	}
 
@@ -521,9 +471,8 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 	private teardown() {
 		this.state = 'idle';
 		this.stopDriver();
-		this.resolveFinishedPromise();
+		this.notifyFinished();
 		this.startTime = this.cancelTime = null;
-		this.resolver.cancel();
 	}
 
 	private stopDriver() {
@@ -539,6 +488,6 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 }
 
 // Legacy interface
-export function animateValue(options: ValueAnimationOptionsWithRenderContext<any>): MainThreadAnimation<any> {
-	return new MainThreadAnimation(options);
+export function animateValue(options: ValueAnimationOptionsWithRenderContext<any>): JSAnimation<any> {
+	return new JSAnimation(options);
 }

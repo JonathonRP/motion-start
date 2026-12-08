@@ -1,7 +1,7 @@
 import { frame } from '../frameloop/index.js';
 import { useInstantLayoutTransition } from '../projection/use-instant-layout-transition.js';
+import { MotionGlobalConfig } from './GlobalConfig.js';
 import { useForceUpdate } from './use-force-update.svelte.js';
-import { instantAnimationState } from './use-instant-transition-state.js';
 
 export function useInstantTransition() {
 	const [forceUpdate, forcedRenderCount] = $derived.by(useForceUpdate);
@@ -22,14 +22,14 @@ export function useInstantTransition() {
 				 * used in conjunction with React.startTransition().
 				 */
 				if (unlockOnFrameRef !== forcedRenderCount()) return;
-				instantAnimationState.current = false;
+				MotionGlobalConfig.instantAnimations = false;
 			})
 		);
 	});
 
 	return (callback: () => void) => {
 		startInstantLayoutTransition(() => {
-			instantAnimationState.current = true;
+			MotionGlobalConfig.instantAnimations = true;
 			forceUpdate();
 			callback();
 			unlockOnFrameRef = forcedRenderCount() + 1;
@@ -38,5 +38,5 @@ export function useInstantTransition() {
 }
 
 export function disableInstantTransitions() {
-	instantAnimationState.current = false;
+	MotionGlobalConfig.instantAnimations = false;
 }

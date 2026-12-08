@@ -4,7 +4,7 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import type { MotionValue } from '../../../value/index.js';
-import { GroupPlaybackControls } from '../../GroupPlaybackControls.js';
+import { GroupAnimationWithThen } from '../../GroupAnimationWithThen.js';
 import { createAnimationsFromSequence } from '../../sequence/create.js';
 import type { AnimationSequence, SequenceOptions } from '../../sequence/types.js';
 import type { AnimationPlaybackControls, ElementOrSelector } from '../../types.js';
@@ -19,5 +19,5 @@ export function animateSequence(definition: AnimationSequence, options?: Sequenc
 		}
 	);
 
-	return new GroupPlaybackControls(animations);
+	return new GroupAnimationWithThen(animations);
 }

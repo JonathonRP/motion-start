@@ -54,6 +54,7 @@ export interface ValueAnimationOptions<V extends string | number = number> exten
 	name?: string;
 	from?: V;
 	isGenerator?: boolean;
+	finalKeyframe?: V;
 }
 
 export interface ValueAnimationOptionsWithRenderContext<V extends string | number = number>
@@ -61,6 +62,7 @@ export interface ValueAnimationOptionsWithRenderContext<V extends string | numbe
 	KeyframeResolver?: typeof KeyframeResolver;
 	motionValue?: MotionValue<V>;
 	element?: VisualElement<unknown>;
+	isHandoff?: boolean;
 }
 
 export interface AnimationScope<T = any> {
@@ -125,9 +127,9 @@ export interface AnimationPlaybackControls {
 	then: (onResolve: VoidFunction, onReject?: VoidFunction) => Promise<void>;
 	attachTimeline?: (
 		timeline: ProgressTimeline,
-		fallback: ((animation: AnimationPlaybackControls) => VoidFunction) | undefined
+		fallback?: (animation: AnimationPlaybackControls) => VoidFunction
 	) => VoidFunction;
-	// flatten: () => void;
+	flatten?: () => void;
 }
 
 export type DynamicOption<T> = (i: number, total: number) => T;

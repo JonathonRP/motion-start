@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AcceleratedAnimation, motionValue } from 'motion-start';
+import { AsyncMotionValueAnimation, motionValue } from 'motion-start';
 import { onMount } from 'svelte';
 
 let ref: HTMLDivElement | null = $state(null);
@@ -12,7 +12,7 @@ onMount(() => {
 	const owner = { current: ref as HTMLDivElement | undefined, getProps: () => ({}) };
 	(opacity as unknown as { owner: typeof owner }).owner = owner;
 
-	const animation = new AcceleratedAnimation<number>({
+	const animation = new AsyncMotionValueAnimation<number>({
 		keyframes: [null as unknown as number, 1],
 		motionValue: opacity,
 		name: 'opacity',
@@ -20,11 +20,11 @@ onMount(() => {
 
 	animation.stop();
 
-	if ((animation as unknown as { _resolved?: unknown })._resolved) {
+	if (animation.animation) {
 		text = 'Error';
 	}
 
-	new AcceleratedAnimation({
+	new AsyncMotionValueAnimation({
 		keyframes: [0.4, 0.5],
 		motionValue: opacity,
 		name: 'opacity',

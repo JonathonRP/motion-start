@@ -5,7 +5,7 @@ Copyright (c) 2018 Framer B.V.
 
 import type { ScrollOptions, OnScroll, OnScrollWithInfo } from './types.js';
 import { scrollInfo } from './track.js';
-import type { GroupPlaybackControls } from '../../../animation/GroupPlaybackControls.js';
+import type { GroupAnimation } from '../../../animation/GroupAnimation.js';
 import { type ProgressTimeline, observeTimeline } from './observe.js';
 import { supportsScrollTimeline } from './supports.js';
 
@@ -87,7 +87,7 @@ function scrollFunction(onScroll: OnScroll, options: ScrollOptions) {
 	}
 }
 
-function scrollAnimation(animation: GroupPlaybackControls, options: ScrollOptions) {
+function scrollAnimation(animation: GroupAnimation, options: ScrollOptions) {
 	if (needsElementTracking(options)) {
 		animation.pause();
 		return scrollInfo((info) => {
@@ -107,7 +107,7 @@ function scrollAnimation(animation: GroupPlaybackControls, options: ScrollOption
 }
 
 export function scroll(
-	onScroll: OnScroll | GroupPlaybackControls,
+	onScroll: OnScroll | GroupAnimation,
 	{ axis = 'y', ...options }: ScrollOptions = {}
 ): VoidFunction {
 	const optionsWithDefaults = { axis, ...options };
