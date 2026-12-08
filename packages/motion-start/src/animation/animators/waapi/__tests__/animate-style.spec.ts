@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { stagger } from '../../../utils/stagger.js';
 import { animateMini } from '../animate-style.js';
+import { setCSSVar } from '../utils/style.js';
 
 const duration = 0.001;
 const originalAnimateDescriptor =
@@ -126,6 +127,48 @@ describe.skipIf(typeof Element === 'undefined')('animateMini', () => {
 		await animation;
 
 		expect(div.style.opacity).toBe('0.5');
+	});
+
+	test('applies multi-word target keyframe when animation has finished', async () => {
+		const div = document.createElement('div');
+		const animation = animateMini(div, { clipPath: 'inset(10%)' }, { duration });
+
+		await animation;
+
+		expect(div.style.clipPath).toBe('inset(10%)');
+	});
+
+	test('applies final multi-word target keyframe when animation has finished', async () => {
+		const div = document.createElement('div');
+		const animation = animateMini(div, { backgroundColor: ['rgb(255, 0, 0)', 'rgb(0, 0, 255)'] }, { duration });
+
+		await animation;
+
+		expect(div.style.backgroundColor).toBe('rgb(0, 0, 255)');
+	});
+
+	test('commits CSS custom property without double-prefixing when animation finishes', async () => {
+		const div = document.createElement('div');
+		const animation = animateMini(div, { '--css-var': ['0px', '10px'] }, { duration });
+
+		await animation;
+
+		expect(div.style.getPropertyValue('--css-var')).toBe('10px');
+		expect(div.style.getPropertyValue('----css-var')).toBe('');
+	});
+
+	test('setCSSVar normalizes custom property names with or without leading --', () => {
+		const div = document.createElement('div');
+
+		setCSSVar(div, '--accent', '10px');
+		expect(div.style.getPropertyValue('--accent')).toBe('10px');
+		expect(div.style.getPropertyValue('----accent')).toBe('');
+
+		setCSSVar(div, 'accent', '20px');
+		expect(div.style.getPropertyValue('--accent')).toBe('20px');
+
+		setCSSVar(div, '--progress', 0.5);
+		expect(div.style.getPropertyValue('--progress')).toBe('0.5');
 	});
 
 	test('time sets and gets time', async () => {
