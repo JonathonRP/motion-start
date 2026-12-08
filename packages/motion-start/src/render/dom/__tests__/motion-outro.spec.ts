@@ -249,7 +249,7 @@ describe('motionExitOutro', () => {
 		document.body.appendChild(node);
 		const { context, reserve } = createContext();
 		const visualElement = createSequencedExitElement(node, [0.1]);
-		const frameStart = performance.now();
+		const frameStart = 1000;
 		vi.spyOn(performance, 'now').mockReturnValue(frameStart + 60);
 		Object.defineProperty(document, 'timeline', {
 			configurable: true,
@@ -270,7 +270,7 @@ describe('motionExitOutro', () => {
 		document.body.appendChild(node);
 		const { context } = createContext();
 		const visualElement = createSequencedExitElement(node, [0.1]);
-		const frameStart = performance.now();
+		const frameStart = 1000;
 		vi.spyOn(performance, 'now').mockReturnValue(frameStart + 30_000);
 		Object.defineProperty(document, 'timeline', {
 			configurable: true,
@@ -294,7 +294,7 @@ describe('motionExitOutro', () => {
 			prevPresenceContext: undefined,
 			values: new Map(),
 		} as unknown as VisualElement<HTMLElement>;
-		const frameStart = performance.now();
+		const frameStart = 1000;
 		vi.spyOn(performance, 'now').mockReturnValue(frameStart + 60);
 		Object.defineProperty(document, 'timeline', {
 			configurable: true,

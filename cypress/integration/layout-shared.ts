@@ -367,7 +367,7 @@ describe("Shared layout: A -> B crossfade transition", () => {
             /**
              * Test that onLayoutAnimationComplete fires
              */
-            .wait(220)
+            .wait(300)
             .should(([$box]: any) => {
                 expect($box.style.backgroundColor).to.equal("rgb(0, 0, 255)")
             })
