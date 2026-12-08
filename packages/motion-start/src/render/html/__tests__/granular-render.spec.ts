@@ -331,4 +331,27 @@ describe('HTMLVisualElement granular dirty-slot rendering', () => {
 		expect(writes.length).toBeGreaterThan(0);
 		expect(writes.every((k) => k === 'n')).toBe(true);
 	});
+
+	it('does not clear existing inline style when getValue(key, null) creates an uninitialized MotionValue', () => {
+		const div = document.createElement('div');
+		div.style.width = '50vw';
+		div.style.height = '100px';
+
+		const ve = createHTMLVisualElement({ style: { width: '50vw', height: '100px' } });
+		ve.mount(div);
+
+		// Matches animateTarget() creating an uninitialized MotionValue before DOMKeyframesResolver measures
+		const width = ve.getValue('width', null);
+		const height = ve.getValue('height', '100px');
+		expect(width.get()).toBeUndefined();
+
+		// Triggering a dirty render for another key must NOT wipe the pre-existing width inline style
+		height.set('50vh');
+		ve.render();
+
+		expect(div.style.width).toBe('50vw');
+		expect(div.style.height).toBe('50vh');
+
+		ve.unmount();
+	});
 });

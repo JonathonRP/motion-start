@@ -737,8 +737,11 @@ export abstract class VisualElement<
 			if (existingValue) this.removeValue(key);
 			this.bindToMotionValue(key, value);
 			this.values.set(key, value);
-			this.latestValues[key] = value.get();
-			this.markDirty(key);
+			const latest = value.get();
+			this.latestValues[key] = latest;
+			if (latest !== undefined) {
+				this.markDirty(key);
+			}
 		}
 	}
 
