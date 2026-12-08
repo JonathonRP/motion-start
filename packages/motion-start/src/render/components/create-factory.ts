@@ -10,7 +10,7 @@ import type { FeaturePackages } from '../../motion/features/types.js';
 import { isSVGComponent } from '../dom/utils/is-svg-component.js';
 import { svgMotionConfig } from '../svg/config-motion.js';
 import { htmlMotionConfig } from '../html/config-motion.js';
-import { createUseRender } from '../dom/use-render.js';
+import UseRender from '../dom/UseRender.svelte';
 import type { Component } from 'svelte';
 
 export function createMotionComponentFactory(
@@ -41,7 +41,8 @@ export function createMotionComponentFactory(
 		const config = {
 			...baseConfig,
 			preloadedFeatures,
-			useRender: createUseRender(forwardMotionProps ?? false),
+			useRender: UseRender,
+			forwardMotionProps: forwardMotionProps ?? false,
 			createVisualElement,
 			Component,
 		};

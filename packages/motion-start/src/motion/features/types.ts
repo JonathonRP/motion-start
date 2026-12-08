@@ -64,4 +64,5 @@ export type RenderComponent<Instance, RenderState> = Component<{
 	visualState: VisualState<Instance, RenderState>;
 	isStatic: boolean;
 	visualElement?: VisualElement<Instance>;
+	forwardMotionProps?: boolean;
 }>;

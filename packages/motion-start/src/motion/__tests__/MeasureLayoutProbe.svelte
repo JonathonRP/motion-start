@@ -1,14 +1,18 @@
+<svelte:options runes />
+
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+import { onDestroy, onMount, untrack } from 'svelte';
 
-	interface Props {
-		onmount: () => void;
-		ondestroy: () => void;
-		value: number;
-	}
+interface Props {
+	onmount?: () => void;
+	ondestroy?: () => void;
+	oninit?: () => void;
+	custom?: unknown;
+}
 
-	let { onmount, ondestroy }: Props = $props();
+let { onmount, ondestroy, oninit }: Props = $props();
 
-	onMount(() => onmount());
-	onDestroy(() => ondestroy());
+untrack(() => oninit?.());
+onMount(() => onmount?.());
+onDestroy(() => ondestroy?.());
 </script>
