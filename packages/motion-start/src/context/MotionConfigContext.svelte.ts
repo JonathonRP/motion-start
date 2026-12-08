@@ -5,6 +5,7 @@ Copyright (c) 2018 Framer B.V.
 
 import { getContext, setContext } from 'svelte';
 import type { TransformPoint } from '../projection/geometry/types.js';
+import type { CreateVisualElement } from '../render/types.js';
 import type { Transition } from '../types.js';
 
 export type ReducedMotionConfig = 'always' | 'never' | 'user';
@@ -47,6 +48,16 @@ export interface MotionConfigContext {
 	 * @public
 	 */
 	nonce?: string;
+
+	/**
+	 * Internal. Lazy-loaded renderer provided by `LazyMotion`.
+	 */
+	renderer?: CreateVisualElement<any>;
+
+	/**
+	 * Internal. Enforces using `m` instead of `motion` inside `LazyMotion`.
+	 */
+	strict?: boolean;
 }
 
 /**
@@ -62,6 +73,7 @@ export const defaultMotionConfig: MotionConfigContext = Object.freeze({
 	reducedMotion: 'never',
 	transformPagePoint: (p: Parameters<TransformPoint>[0]) => p,
 	isStatic: false,
+	strict: false,
 });
 
 /**
@@ -93,6 +105,12 @@ export function createMotionConfigContext(
 		},
 		get nonce() {
 			return readConfig().nonce;
+		},
+		get renderer() {
+			return readConfig().renderer;
+		},
+		get strict() {
+			return readConfig().strict;
 		},
 
 		setConfig: (newConfig: Partial<MotionConfigContext>) => {

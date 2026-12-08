@@ -4,7 +4,7 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import type { Component, ComponentProps, Snippet } from 'svelte';
-import { useLazyContext } from '../context/LazyContext.js';
+import { useMotionConfigContext } from '../context/MotionConfigContext.svelte.js';
 import type { CreateVisualElement } from '../render/types.js';
 import { invariant, warning } from '../utils/errors.js';
 import type { Ref } from '../utils/safe-react-types.js';
@@ -72,7 +72,7 @@ export function getLayoutId({ layoutId }: MotionProps, layoutGroupId?: string) {
 }
 
 export function useStrictMode(configAndProps: () => MotionProps, preloadedFeatures?: FeatureBundle) {
-	const { strict: isStrict } = useLazyContext();
+	const { strict: isStrict } = useMotionConfigContext();
 
 	/**
 	 * If we're in development mode, check to make sure we're not rendering a motion component

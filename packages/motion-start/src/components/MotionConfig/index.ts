@@ -7,7 +7,7 @@ import type { MotionConfigContext } from '../../context/MotionConfigContext.svel
 import type { IsValidProp } from '../../render/dom/utils/filter-props.js';
 import type { Snippet } from 'svelte';
 
-export interface MotionConfigProps extends Partial<MotionConfigContext> {
+export interface MotionConfigProps extends Partial<Omit<MotionConfigContext, 'renderer' | 'strict'>> {
 	isValidProp?: IsValidProp;
 	children?: Snippet;
 }

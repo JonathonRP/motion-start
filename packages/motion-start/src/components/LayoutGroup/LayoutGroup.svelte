@@ -6,9 +6,9 @@ Copyright (c) 2018 Framer B.V. -->
 import {
 	type LayoutGroupContext,
 	setLayoutGroupContext,
+	useDeprecatedLayoutGroupContext,
 	useLayoutGroupContext,
 } from '../../context/LayoutGroupContext.svelte.js';
-import { useDeprecatedLayoutGroupContext } from '../../context/DeprecatedLayoutGroupContext.js';
 import { nodeGroup } from '../../projection/node/group.js';
 import type { LayoutGroupProps } from './types.js';
 

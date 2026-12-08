@@ -11,8 +11,9 @@ export interface LayoutGroupContext {
 	group?: NodeGroup;
 }
 
-// Context key
+// Context keys
 export const LAYOUT_GROUP_CONTEXT_KEY = Symbol('LayoutGroupContext');
+export const DEPRECATED_LAYOUT_GROUP_CONTEXT_KEY = Symbol('DeprecatedLayoutGroupContext');
 
 /**
  * Reads the closest `LayoutGroup` context.
@@ -32,4 +33,24 @@ function setLayoutGroupContext(context: LayoutGroupContext): LayoutGroupContext 
 	return setContext(LAYOUT_GROUP_CONTEXT_KEY, context);
 }
 
-export { useLayoutGroupContext, setLayoutGroupContext };
+/**
+ * Reads the deprecated `LayoutGroup` string id context.
+ *
+ * Returns `null` when no provider is present and lets Svelte throw if called
+ * outside component initialisation.
+ */
+function useDeprecatedLayoutGroupContext(): string | null {
+	if (!hasContext(DEPRECATED_LAYOUT_GROUP_CONTEXT_KEY)) return null;
+	return getContext<string | null>(DEPRECATED_LAYOUT_GROUP_CONTEXT_KEY) ?? null;
+}
+
+function setDeprecatedLayoutGroupContext(context: string | null): string | null {
+	return setContext(DEPRECATED_LAYOUT_GROUP_CONTEXT_KEY, context);
+}
+
+export {
+	useLayoutGroupContext,
+	setLayoutGroupContext,
+	useDeprecatedLayoutGroupContext,
+	setDeprecatedLayoutGroupContext,
+};

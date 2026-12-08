@@ -173,7 +173,7 @@ export type { ScrollMotionValues } from './value/scroll/utils.js';
  * Deprecated
  */
 export { useAnimatedState as useDeprecatedAnimatedState } from './animation/hooks/use-animated-state.svelte.js';
-export { useDeprecatedLayoutGroupContext } from './context/DeprecatedLayoutGroupContext.js';
+export { useDeprecatedLayoutGroupContext } from './context/LayoutGroupContext.svelte.js';
 export { useInvertedScale as useDeprecatedInvertedScale } from './value/use-inverted-scale.js';
 
 // Keep explict delay in milliseconds export for BC with Framer
