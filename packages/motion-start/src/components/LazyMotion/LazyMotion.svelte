@@ -3,10 +3,7 @@ Copyright (c) 2018 Framer B.V. -->
 <svelte:options runes />
 
 <script lang="ts" module>
-import type {
-  FeatureBundle,
-  LazyFeatureBundle,
-} from "../../motion/features/types.js";
+import type { FeatureBundle, LazyFeatureBundle } from '../../motion/features/types.js';
 
 function isLazyBundle(features: FeatureBundle | LazyFeatureBundle): features is LazyFeatureBundle {
 	return typeof features === 'function';
@@ -16,7 +13,11 @@ function isLazyBundle(features: FeatureBundle | LazyFeatureBundle): features is 
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
 
-  import { setLazyContext } from "../../context/LazyContext.js";
+  import {
+    createMotionConfigContext,
+    setMotionConfigContext,
+    useMotionConfigContext,
+  } from "../../context/MotionConfigContext.svelte.js";
   import { loadFeatures } from "../../motion/features/load-features.js";
   import type { CreateVisualElement } from "../../render/types.js";
   import type { LazyProps } from "./types.js";
@@ -91,14 +92,15 @@ function isLazyBundle(features: FeatureBundle | LazyFeatureBundle): features is 
     };
   });
 
-  setLazyContext({
-    get renderer() {
-      return loadedRenderer;
-    },
-    get strict() {
-      return strict;
-    },
-  });
+  const parentConfig = useMotionConfigContext();
+
+  setMotionConfigContext(
+    createMotionConfigContext(parentConfig.config, () => ({
+      ...parentConfig.config,
+      renderer: loadedRenderer,
+      strict,
+    }))
+  );
 </script>
 
 {@render children()}

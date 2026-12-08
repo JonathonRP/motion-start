@@ -1,7 +1,12 @@
 <script lang="ts">
-	import { useLazyContext } from '../../../context/LazyContext.js';
+import { useMotionConfigContext } from '../../../context/MotionConfigContext.svelte.js';
 
-	const context = useLazyContext();
+const context = useMotionConfigContext();
 </script>
 
 <output data-testid="lazy-renderer">{context.renderer ? 'loaded' : 'pending'}</output>
+<output data-testid="lazy-strict">{String(context.strict)}</output>
+<output data-testid="config-transition"
+	>{context.transition && 'duration' in context.transition ? context.transition.duration : ''}</output
+>
+<output data-testid="config-reduced-motion">{context.reducedMotion ?? ''}</output>

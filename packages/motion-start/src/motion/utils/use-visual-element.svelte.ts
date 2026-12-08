@@ -6,7 +6,6 @@ Copyright (c) 2018 Framer B.V.
 import { watch } from 'runed';
 import { type Component, tick } from 'svelte';
 import { optimizedAppearDataAttribute } from '../../animation/optimized-appear/data-id.js';
-import { useLazyContext } from '../../context/LazyContext.js';
 import { useMotionConfigContext } from '../../context/MotionConfigContext.svelte.js';
 import { type MotionContext, useMotionContext } from '../../context/MotionContext/index.js';
 import { useMotionOutroContext } from '../../context/OutroContext.svelte.js';
@@ -37,8 +36,7 @@ export function useVisualElement<Instance, RenderState>(
 
 	let visualElement = $state<VisualElement<Instance> | null>(null);
 
-	const lazyContext = useLazyContext();
-	const getCreateVisualElement = () => createVisualElement || lazyContext.renderer;
+	const getCreateVisualElement = () => createVisualElement || motionConfigContext.renderer;
 
 	const getPresenceContextSnapshot = () => (presenceContext ? { ...presenceContext } : null);
 

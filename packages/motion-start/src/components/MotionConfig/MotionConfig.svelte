@@ -28,6 +28,8 @@ const context = createMotionConfigContext(parentConfig.config, () => ({
 	transition: config.transition ?? parentConfig.transition,
 	reducedMotion: config.reducedMotion ?? parentConfig.reducedMotion,
 	nonce: config.nonce ?? parentConfig.nonce,
+	renderer: parentConfig.renderer,
+	strict: parentConfig.strict,
 }));
 
 setMotionConfigContext(context);
