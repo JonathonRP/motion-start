@@ -413,7 +413,7 @@ export abstract class VisualElement<
 			const value = initialMotionValues[key];
 
 			if (latestValues[key] !== undefined && isMotionValue(value)) {
-				value.set(latestValues[key]);
+				value.updateAndNotify(latestValues[key]);
 			}
 		}
 	}

@@ -158,16 +158,21 @@ describe('VisualElement.bindToMotionValue', () => {
 		expect(scheduleRenderSpy).toHaveBeenCalledTimes(1);
 	});
 
-	it('syncs initial scraped motion values via single-argument set before binding', () => {
+	it('syncs initial scraped motion values via updateAndNotify so passive effects are bypassed', () => {
 		const x = motionValue(0);
-		const setSpy = vi.spyOn(x, 'set');
+		const passiveEffect = vi.fn((_nextValue: number, _set: (v: number) => void) => {
+			// Intentionally deferred like useSpring's passive effect.
+		});
+		x.attach(passiveEffect, () => {});
+		const updateAndNotifySpy = vi.spyOn(x, 'updateAndNotify');
 		const frameRenderSpy = vi.spyOn(frame, 'render');
 
 		try {
 			const visualElement = createVisualElement({ style: { x } }, { x: 42 });
 
-			expect(setSpy).toHaveBeenCalledTimes(1);
-			expect(setSpy.mock.calls[0]).toEqual([42]);
+			expect(updateAndNotifySpy).toHaveBeenCalledTimes(1);
+			expect(updateAndNotifySpy.mock.calls[0]).toEqual([42]);
+			expect(passiveEffect).not.toHaveBeenCalled();
 			expect(x.get()).toBe(42);
 			expect(frameRenderSpy).not.toHaveBeenCalled();
 
