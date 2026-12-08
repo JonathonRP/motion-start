@@ -115,7 +115,6 @@ export type { LayoutGroupContext } from './context/LayoutGroupContext.svelte.js'
 // export { MotionConfigContext } from './context/MotionConfigContext.svelte.js';
 export type { MotionContext } from './context/MotionContext/index.js';
 // export { PresenceContext } from './context/PresenceContext.svelte.js';
-export type { SwitchLayoutGroupContext } from './context/SwitchLayoutGroupContext.js';
 
 /**
  * Types
@@ -131,9 +130,6 @@ export type {
 	DraggableProps,
 	DragHandlers,
 } from './gestures/drag/types.js';
-// NOTE: animateLayout cannot be exported from .svelte files in TypeScript
-// It's a simple passthrough function: { track: (fn) => fn }
-// export { animateLayout as layoutAnimation } from './motion/features/layout/MeasureLayout.svelte';
 export type { LayoutProps } from './motion/features/layout/types.js';
 export * from './motion/features/types.js';
 export type {

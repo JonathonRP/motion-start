@@ -7,37 +7,31 @@ import {
 	type LayoutGroupContext,
 	setLayoutGroupContext,
 	useLayoutGroupContext,
-} from "../../context/LayoutGroupContext.svelte.js";
-import { useDeprecatedLayoutGroupContext } from "../../context/DeprecatedLayoutGroupContext.js";
-import { nodeGroup } from "../../projection/node/group.js";
-import { useForceUpdate } from "../../utils/use-force-update.svelte.js";
+} from '../../context/LayoutGroupContext.svelte.js';
+import { useDeprecatedLayoutGroupContext } from '../../context/DeprecatedLayoutGroupContext.js';
+import { nodeGroup } from '../../projection/node/group.js';
 import type { LayoutGroupProps } from './types.js';
 
 export type { LayoutGroupProps } from './types.js';
 
 /**
  * Hook to create and manage a layout group
- * Handles group inheritance, force updates, and context management
+ * Handles group inheritance and context management
  */
 export function useLayoutGroupProvider(props: LayoutGroupProps) {
 	// Mirrors Framer Motion's useRef-backed LayoutGroup context: id and
 	// node group are fixed for the lifetime of this provider.
 	const oldId = useDeprecatedLayoutGroupContext() ?? undefined;
 	const parentGroup = useLayoutGroupContext() || { id: oldId };
-	const [forceRender, key] = useForceUpdate();
 
 	const context: LayoutGroupContext = {
 		id: getGroupId(props, parentGroup),
 		group: getGroup(props, parentGroup),
-		forceRender,
-		get key() {
-			return key();
-		},
 	};
 
 	setLayoutGroupContext(context);
 
-	return () => context;
+	return context;
 }
 
 /**
@@ -65,18 +59,14 @@ function getGroup(props: LayoutGroupProps, parentGroup: LayoutGroupContext | nul
 <script lang="ts">
 	let { id, inherit = true, children }: LayoutGroupProps = $props();
 
-	const layoutGroup = $derived.by(
-		useLayoutGroupProvider({
-			get inherit() {
-				return inherit;
-			},
-			get id() {
-				return id;
-			},
-		}),
-	);
-	const forceRender = $derived(layoutGroup.forceRender ?? (() => {}));
-	const key = $derived(layoutGroup.key ?? 0);
+	useLayoutGroupProvider({
+		get inherit() {
+			return inherit;
+		},
+		get id() {
+			return id;
+		},
+	});
 </script>
 
-{@render children?.({ forceRender, key })}
+{@render children?.()}

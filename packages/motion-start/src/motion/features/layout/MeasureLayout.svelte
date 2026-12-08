@@ -4,13 +4,11 @@ Copyright (c) 2018 Framer B.V. -->
 
 <script lang="ts" module>
 import type { LayoutGroupContext } from '../../../context/LayoutGroupContext.svelte.js';
-import type { SwitchLayoutGroupContext } from '../../../context/SwitchLayoutGroupContext.js';
 import type { VisualElement } from '../../../render/VisualElement.svelte.js';
 import type { MotionProps } from '../../types.js';
 
 interface MeasureContextProps {
 	layoutGroup: LayoutGroupContext;
-	switchLayoutGroup?: SwitchLayoutGroupContext;
 	isPresent: boolean;
 	safeToRemove?: VoidFunction | null;
 	measurePop?: import('svelte/attachments').Attachment | null;
@@ -27,12 +25,6 @@ interface MeasureContextProps {
 export interface MeasureProps extends MotionProps, MeasureContextProps {
 	visualElement: VisualElement<unknown>;
 }
-
-export const animateLayout = {
-	track: <A extends unknown[], R>(fn: (...args: A) => R) => {
-		return fn;
-	},
-};
 </script>
 
 <script lang="ts">
@@ -40,7 +32,6 @@ export const animateLayout = {
 	import { useLayoutGroupContext } from '../../../context/LayoutGroupContext.svelte.js';
 	import { usePresenceContext } from '../../../context/PresenceContext.svelte.js';
 	import { useReorderContext } from '../../../context/ReorderContext.js';
-	import { useSwitchLayoutGroupContext } from '../../../context/SwitchLayoutGroupContext.js';
 	import MeasureLayoutWithContext from './MeasureLayoutWithContext.svelte';
 
 	interface MeasureLayoutProps extends MotionProps {
@@ -69,9 +60,7 @@ export const animateLayout = {
 
 	// custom can still serve as a local layout dependency when no explicit
 	// layoutDependency is provided.
-	const layoutGroup = $derived(
-		useLayoutGroupContext() ?? { forceRender: () => {} },
-	);
+	const layoutGroup = useLayoutGroupContext() ?? {};
 </script>
 
 <MeasureLayoutWithContext
@@ -80,7 +69,6 @@ export const animateLayout = {
 	{ambientLayoutDependency}
 	measurePop={presenceMeasurePop}
 	{layoutGroup}
-	switchLayoutGroup={useSwitchLayoutGroupContext() ?? undefined}
 	{isPresent}
 	{safeToRemove}
 />

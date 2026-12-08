@@ -44,17 +44,13 @@ const safeToRemove = () => {
 const renderSnapshot = $derived.by(() => ({ ...props }));
 
 onMount(() => {
-	const { visualElement, layoutGroup, switchLayoutGroup, layoutId } = props;
+	const { visualElement, layoutGroup } = props;
 	const { projection } = visualElement;
 
 	addScaleCorrector(defaultScaleCorrectors);
 
 	if (projection) {
 		if (layoutGroup.group) layoutGroup.group.add(projection);
-
-		if (switchLayoutGroup && switchLayoutGroup.register && layoutId) {
-			switchLayoutGroup.register(projection);
-		}
 
 		if (projection.options.layout || projection.options.layoutId) {
 			projection.isLayoutDirty = true;
@@ -171,7 +167,7 @@ onDestroy(() => {
 	isDestroyed = true;
 	isProjectionFlushPending = false;
 
-	const { visualElement, layoutGroup, switchLayoutGroup } = props;
+	const { visualElement, layoutGroup } = props;
 	if (visualElement?.projection) {
 		const { projection } = visualElement;
 
@@ -181,7 +177,6 @@ onDestroy(() => {
 
 		projection.scheduleCheckAfterUnmount();
 		if (layoutGroup && layoutGroup.group) layoutGroup.group.remove(projection);
-		if (switchLayoutGroup && switchLayoutGroup.deregister) switchLayoutGroup.deregister(projection);
 	}
 });
 </script>
