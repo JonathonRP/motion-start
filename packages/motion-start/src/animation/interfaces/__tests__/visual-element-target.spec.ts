@@ -43,9 +43,11 @@ describe('animateTarget with reduced motion', () => {
 	});
 
 	test('blocks transforms', () => {
-		animateTarget(createVisualElement(true), { x: 100 });
+		animateTarget(createVisualElement(true), { x: 100, scale: 1.5, rotate: 45, skewX: 10, z: 20 });
 
-		expect(transitionFor('x')).toEqual({ type: false });
+		for (const key of ['x', 'scale', 'rotate', 'skewX', 'z']) {
+			expect(transitionFor(key)).toEqual({ type: false });
+		}
 	});
 
 	test('blocks positional values like height, width, top and left', () => {
