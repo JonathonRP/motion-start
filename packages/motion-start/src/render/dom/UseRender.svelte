@@ -22,11 +22,17 @@ import { camelToDash } from './utils/camel-to-dash.js';
 import { filterProps } from './utils/filter-props.js';
 import { isSVGComponent } from './utils/is-svg-component.js';
 
-type Props = Parameters<RenderComponent<HTMLElement | SVGElement, HTMLRenderState | SVGRenderState>>[1] & {
-	forwardMotionProps: boolean;
-};
+type Props = Parameters<RenderComponent<HTMLElement | SVGElement, HTMLRenderState | SVGRenderState>>[1];
 
-let { Component, props, ref, visualState, isStatic, forwardMotionProps, visualElement = undefined }: Props = $props();
+let {
+	Component,
+	props,
+	ref,
+	visualState,
+	isStatic,
+	forwardMotionProps = false,
+	visualElement = undefined,
+}: Props = $props();
 
 const motionOutroContext = useMotionOutroContext();
 const motionConfigContext = useMotionConfigContext();

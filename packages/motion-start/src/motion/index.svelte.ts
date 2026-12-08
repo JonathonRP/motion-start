@@ -1,27 +1,19 @@
-/** 
+/**
 based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
 import type { Component, ComponentProps, Snippet } from 'svelte';
-import { optimizedAppearDataAttribute } from '../animation/optimized-appear/data-id.js';
-import { useLayoutGroupContext } from '../context/LayoutGroupContext.svelte.js';
 import { useLazyContext } from '../context/LazyContext.js';
-import { useMotionConfigContext } from '../context/MotionConfigContext.svelte.js';
-import { useCreateMotionContext } from '../context/MotionContext/create.svelte.js';
-import { setMotionContext, useMotionContext } from '../context/MotionContext/index.js';
 import type { CreateVisualElement } from '../render/types.js';
 import { invariant, warning } from '../utils/errors.js';
 import type { Ref } from '../utils/safe-react-types.js';
 import { featureDefinitions } from './features/definitions.js';
 import { loadFeatures } from './features/load-features.js';
 import type { FeatureBundle, RenderComponent } from './features/types.js';
-import MeasureLayoutRenderer from './MeasureLayoutRenderer.svelte';
-import MotionScope from './MotionScope.svelte';
+import MotionComponent from './MotionComponent.svelte';
 import type { MotionProps } from './types.js';
 import { motionComponentSymbol } from './utils/symbol.js';
-import { useMotionRef } from './utils/use-motion-ref.svelte.js';
-import { useVisualElement } from './utils/use-visual-element.svelte.js';
 import type { UseVisualState } from './utils/use-visual-state.svelte.js';
 
 export interface MotionComponentConfig<Instance, RenderState> {
@@ -30,6 +22,7 @@ export interface MotionComponentConfig<Instance, RenderState> {
 	useRender: RenderComponent<Instance, RenderState>;
 	useVisualState: UseVisualState<Instance, RenderState>;
 	Component: string | Component<ComponentProps<Component> & { children: Snippet | Component }>;
+	forwardMotionProps?: boolean;
 }
 
 export type MotionComponentProps<Props> = {
@@ -43,169 +36,29 @@ export type MotionComponentProps<Props> = {
  * for `MotionDiv`), or an actual Svelte component.
  *
  * Alongside this is a config option which provides a way of rendering the provided
- * component "offline", or outside the React render cycle.
+ * component "offline", or outside the render cycle.
  *
  * @internal
  */
-export const createRendererMotionComponent = <Props extends {}, Instance, RenderState>({
-	preloadedFeatures,
-	createVisualElement,
-	useRender,
-	useVisualState,
-	Component,
-}: MotionComponentConfig<Instance, RenderState>) => {
-	preloadedFeatures && loadFeatures(preloadedFeatures);
-
-	const renderMotionComponent = (
-		anchor: Parameters<Component>[0],
-		props: MotionComponentProps<Props> & { ref?: Ref<Instance> },
-		scopeId: string
-	) => {
-		/**
-		 * `appear` needs a hydration-stable id on both the rendered element (so the
-		 * inline bootstrap can find its own animation) and in the VisualElement's
-		 * props (so `MotionHandoffAnimation` can look it up). Merging it in once
-		 * here keeps both consumers reading the same value; components without
-		 * `appear` keep the original props object untouched.
-		 */
-		const motionProps = $derived.by(() => {
-			if (!props.appear || props[optimizedAppearDataAttribute]) return props;
-
-			return {
-				...props,
-				[optimizedAppearDataAttribute]: `motion-${scopeId}`,
-			};
-		});
-		const motionConfig = $derived.by(useMotionConfigContext);
-		/**
-		 * `LayoutGroup` is read through `getContext`, which is a component
-		 * initialisation API. Resolving the group id once here keeps the lookup
-		 * out of the derived below, so a props recompute can never re-enter the
-		 * context system and drop the prefix from `layoutId`.
-		 */
-		const layoutGroupId = useLayoutGroupContext()?.id;
-		/**
-		 * A plain object: the `$derived` already recomputes when the config or props
-		 * change, so wrapping the result in `$state` adds no reactivity. It would only
-		 * deep-proxy the whole props graph (`style`, `variants`, `animate`, ...) on
-		 * every recomputation, changing the identity of structures `VisualElement`
-		 * holds by reference and making user objects reactive that never asked to be.
-		 */
-		const configAndProps = $derived.by(() => ({
-			...motionConfig,
-			...motionProps,
-			layoutId: getLayoutId(motionProps, layoutGroupId),
-		}));
-
-		const { isStatic } = $derived(configAndProps);
-
-		const parentContext = useMotionContext();
-
-		const treeVariants = $derived.by(useCreateMotionContext<Instance>(() => motionProps, parentContext));
-
-		// Call useVisualState once — mirrors React's useConstant pattern.
-		// visualState.latestValues is taken by reference by VisualElement and mutated
-		// in-place during animation. Re-calling on every props change creates a new
-		// empty latestValues object, causing UseRender to write style="" and flash.
-		const visualState = useVisualState(
-			() => motionProps,
-			() => isStatic
-		);
-
-		const layoutProjection = $derived.by(() => getProjectionFunctionality(() => configAndProps));
-		/**
-		 * If we need to measure the element we load this functionality in a
-		 * separate class component in order to gain access to getSnapshotBeforeUpdate.
-		 */
-		const MeasureLayout = $derived(layoutProjection.MeasureLayout);
-
-		const visualElement = $derived.by(
-			useVisualElement<Instance, RenderState>(
-				Component,
-				() => visualState,
-				() => configAndProps,
-				createVisualElement,
-				() => layoutProjection.ProjectionNode,
-				parentContext
-			)
-		);
-
-		useStrictMode(() => configAndProps, preloadedFeatures);
-
-		setMotionContext({
-			get visualElement() {
-				return visualElement;
-			},
-			get initial() {
-				return treeVariants.initial;
-			},
-			get animate() {
-				return treeVariants.animate;
-			},
-		});
-
-		const measureProps = $derived.by(() => ({
-			...configAndProps,
-			visualElement: visualElement ?? undefined,
-		}));
-
-		// Mount MeasureLayoutRenderer before useRender so its pre-commit
-		// snapshot (`watch.pre`) runs before child `{#if}` / `{#each}` template
-		// effects inside `useRender` mutate the DOM.
-		MeasureLayoutRenderer(anchor, {
-			get MeasureLayout() {
-				return MeasureLayout;
-			},
-			get measureProps() {
-				return measureProps;
-			},
-		});
-
-		const rendererInstance = useRender(anchor, {
-			get Component() {
-				return Component;
-			},
-			get props() {
-				return motionProps;
-			},
-			get ref() {
-				return useMotionRef<Instance, RenderState>(visualState, visualElement, motionProps.ref);
-			},
-			get visualState() {
-				return visualState;
-			},
-			get isStatic() {
-				return isStatic;
-			},
-			get visualElement() {
-				return visualElement ?? undefined;
-			},
-		});
-
-		return rendererInstance;
-	};
+export const createRendererMotionComponent = <Props extends {}, Instance, RenderState>(
+	config: MotionComponentConfig<Instance, RenderState>
+) => {
+	config.preloadedFeatures && loadFeatures(config.preloadedFeatures);
 
 	/**
-	 * `MotionScope` is a compiled component, so initialising the motion body inside
-	 * it gives every motion component its own context scope. See `MotionScope.svelte`
-	 * for why that matters.
+	 * `MotionComponent` is a compiled `.svelte` module, so forwarding `(anchor, props)`
+	 * into it gives every motion component its own Svelte context scope and hydration-
+	 * stable `$props.id()`. Passing `props` by reference preserves Svelte's getter-
+	 * backed prop reactivity.
 	 */
-	const MotionComponent: Component<MotionComponentProps<Props> & { ref?: Ref<Instance> }> = (anchor, props) => {
-		const instance: { current: Record<string, any> | null } = { current: null };
+	const BoundMotionComponent: Component<MotionComponentProps<Props> & { ref?: Ref<Instance> }> = (anchor, props) =>
+		MotionComponent(anchor, {
+			config,
+			userProps: props ?? ({} as MotionComponentProps<Props> & { ref?: Ref<Instance> }),
+		} as any);
 
-		MotionScope(anchor, {
-			run: (scopeId: string) => {
-				instance.current = renderMotionComponent(anchor, props, scopeId);
-			},
-		});
-
-		// `run` executes synchronously during MotionScope's initialisation, so the
-		// instance is always populated by the time we return it.
-		return instance.current!;
-	};
-
-	(MotionComponent as any)[motionComponentSymbol] = Component;
-	return MotionComponent;
+	(BoundMotionComponent as any)[motionComponentSymbol] = config.Component;
+	return BoundMotionComponent;
 };
 
 /**
@@ -233,7 +86,7 @@ export function useStrictMode(configAndProps: () => MotionProps, preloadedFeatur
 }
 
 export function getProjectionFunctionality(props: () => MotionProps): {
-	MeasureLayout?: any;
+	MeasureLayout?: Component<Record<string, any>>;
 	ProjectionNode?: any;
 } {
 	const { drag, layout } = featureDefinitions;
@@ -243,7 +96,9 @@ export function getProjectionFunctionality(props: () => MotionProps): {
 	const combined = { ...drag, ...layout };
 
 	return {
-		MeasureLayout: drag?.isEnabled(props()) || layout?.isEnabled(props()) ? combined.MeasureLayout : undefined,
+		MeasureLayout: (drag?.isEnabled(props()) || layout?.isEnabled(props()) ? combined.MeasureLayout : undefined) as
+			| Component<Record<string, any>>
+			| undefined,
 		ProjectionNode: combined.ProjectionNode,
 	};
 }
