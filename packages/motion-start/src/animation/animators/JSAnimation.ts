@@ -110,10 +110,11 @@ export class JSAnimation<T extends string | number> extends WithPromise implemen
 
 		this.initPlayback();
 
-		if (autoplay) {
+		if (!this.options.isGenerator) {
 			this.play();
-		} else {
-			this.pause();
+			if (!autoplay) {
+				this.pause();
+			}
 		}
 	}
 

@@ -392,6 +392,74 @@ describe.skipIf(typeof Element === 'undefined')('AsyncMotionValueAnimation', () 
 			await withTimeout(animation, 'replayed await never resolved');
 			await withTimeout(animation, 'subsequent await after replay never resolved');
 		});
+
+		test('allows complete() after cancel() called before keyframe resolution', async () => {
+			const element = document.createElement('div');
+			const mockWaapi = createMockAnimation(1000);
+			Element.prototype.animate = vi.fn(() => mockWaapi);
+
+			const opacity = motionValue(0, {
+				owner: {
+					current: element,
+					getProps: () => ({}),
+				},
+			});
+
+			const animation = new AsyncMotionValueAnimation({
+				name: 'opacity',
+				motionValue: opacity,
+				keyframes: [0, 1],
+				duration: 1000,
+			});
+
+			// Called synchronously before keyframe resolution, matching waapi-cancel.svelte
+			animation.cancel();
+			animation.complete();
+
+			await withTimeout(animation, 'cancelled then completed animation never resolved');
+			expect(mockWaapi.cancel).toHaveBeenCalled();
+			expect(mockWaapi.finish).toHaveBeenCalledOnce();
+			expect(opacity.get()).toBe(1);
+			expect(element.style.opacity).toBe('1');
+		});
+
+		test('updates on first frame and scrubbed time when paused before keyframe resolution', () => {
+			const updates: number[] = [];
+			let tickCallback: ((timestamp: number) => void) | undefined;
+			const manualDriver = (update: (timestamp: number) => void) => ({
+				start: () => {
+					tickCallback = update;
+				},
+				stop: () => {
+					tickCallback = undefined;
+				},
+				now: () => 0,
+			});
+
+			const animation = new AsyncMotionValueAnimation({
+				keyframes: [0, 100],
+				duration: 1000,
+				ease: 'linear',
+				driver: manualDriver,
+				onUpdate: (v) => updates.push(v),
+			});
+
+			// Matches scroll() fallback path calling pause() before keyframe resolution
+			animation.pause();
+			expect(animation.duration).toBe(1);
+			expect(tickCallback).toBeDefined();
+
+			// First frame at holdTime 0 should emit initial keyframe
+			tickCallback!(16);
+			expect(updates.at(-1)).toBe(0);
+
+			// Scrubbing time while paused should emit updated keyframe on next tick
+			animation.time = 0.5;
+			tickCallback!(32);
+			expect(updates.at(-1)).toBe(50);
+
+			animation.stop();
+		});
 	});
 
 	describe('NativeAnimationWrapper', () => {

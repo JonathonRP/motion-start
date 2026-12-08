@@ -421,9 +421,7 @@ export class AsyncMotionValueAnimation<T extends string | number>
 	}
 
 	cancel() {
-		this.resolver.cancel();
-		this.animation?.cancel();
-		this.notifyFinished();
+		this.resolvedAnimation?.cancel();
 	}
 
 	flatten() {
