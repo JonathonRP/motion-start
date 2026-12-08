@@ -8,16 +8,14 @@ import { secondsToMilliseconds } from '../../utils/time-conversion.js';
 import type { MotionValue, StartAnimation } from '../../value/index.js';
 import { getDefaultTransition } from '../utils/default-transitions.js';
 import { getValueTransition } from '../utils/get-value-transition.js';
-import type { AnimationPlaybackControls, ValueAnimationOptions } from '../types.js';
+import type { AnimationPlaybackControls, ValueAnimationOptionsWithRenderContext } from '../types.js';
 import type { UnresolvedKeyframes } from '../../render/utils/KeyframesResolver.js';
 import { MotionGlobalConfig } from '../../utils/GlobalConfig.js';
-import { instantAnimationState } from '../../utils/use-instant-transition-state.js';
 import type { VisualElement } from '../../render/VisualElement.svelte.js';
 import { getFinalKeyframe } from '../animators/waapi/utils/get-final-keyframe.js';
 import { frame } from '../../frameloop/frame.js';
-import { AcceleratedAnimation } from '../animators/AcceleratedAnimation.js';
-import { MainThreadAnimation } from '../animators/MainThreadAnimation.js';
-import { GroupPlaybackControls } from '../GroupPlaybackControls.js';
+import { AsyncMotionValueAnimation } from '../animators/AsyncMotionValueAnimation.js';
+import { GroupAnimationWithThen } from '../GroupAnimationWithThen.js';
 import { isTransitionDefined } from '../utils/is-transition-defined.js';
 
 export const animateMotionValue =
@@ -46,7 +44,7 @@ export const animateMotionValue =
 		let { elapsed = 0 } = transition;
 		elapsed = elapsed - secondsToMilliseconds(delay);
 
-		let options: ValueAnimationOptions = {
+		let options: ValueAnimationOptionsWithRenderContext = {
 			keyframes: Array.isArray(target) ? target : [null, target],
 			ease: 'easeOut',
 			velocity: value.getVelocity(),
@@ -63,6 +61,7 @@ export const animateMotionValue =
 			name,
 			motionValue: value,
 			element: isHandoff ? undefined : element,
+			isHandoff,
 		};
 
 		/**
@@ -102,7 +101,7 @@ export const animateMotionValue =
 			}
 		}
 
-		if (instantAnimationState.current || MotionGlobalConfig.skipAnimations) {
+		if (MotionGlobalConfig.instantAnimations || MotionGlobalConfig.skipAnimations) {
 			shouldSkip = true;
 			options.duration = 0;
 			options.delay = 0;
@@ -124,19 +123,9 @@ export const animateMotionValue =
 
 				// We still want to return some animation controls here rather
 				// than returning undefined
-				return new GroupPlaybackControls([]);
+				return new GroupAnimationWithThen([]);
 			}
 		}
-		/**
-		 * Animate via WAAPI if possible. If this is a handoff animation, the optimised animation will be running via
-		 * WAAPI. Therefore, this animation must be JS to ensure it runs "under" the
-		 * optimised animation.
-		 */
-		if (!isHandoff && AcceleratedAnimation.supports(options)) {
-			// Type narrowing: AcceleratedAnimation.supports() is a type predicate that ensures
-			// options now matches AcceleratedValueAnimationOptions<number>
-			return new AcceleratedAnimation(options);
-		} else {
-			return new MainThreadAnimation(options);
-		}
+
+		return new AsyncMotionValueAnimation(options);
 	};

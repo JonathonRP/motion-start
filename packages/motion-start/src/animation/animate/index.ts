@@ -5,7 +5,7 @@ Copyright (c) 2018 Framer B.V.
 
 import type { GenericKeyframesTarget } from '../../types.js';
 import type { MotionValue } from '../../value/index.js';
-import { GroupPlaybackControls } from '../GroupPlaybackControls.js';
+import { GroupAnimationWithThen } from '../GroupAnimationWithThen.js';
 import type { AnimationSequence, ObjectTarget, SequenceOptions } from '../sequence/types.js';
 import type {
 	AnimationPlaybackControls,
@@ -107,7 +107,7 @@ export function createScopedAnimate(scope?: AnimationScope) {
 			);
 		}
 
-		const animation = new GroupPlaybackControls(animations);
+		const animation = new GroupAnimationWithThen(animations);
 
 		if (scope) {
 			scope.animations.push(animation);

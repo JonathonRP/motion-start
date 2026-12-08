@@ -49,8 +49,8 @@ export { useReducedMotionConfig } from './utils/reduced-motion/use-reduced-motio
 /**
  * Utils
  */
-export { AcceleratedAnimation } from './animation/animators/AcceleratedAnimation.js';
-export { animateValue } from './animation/animators/MainThreadAnimation.js';
+export { AsyncMotionValueAnimation } from './animation/animators/AsyncMotionValueAnimation.js';
+export { JSAnimation, animateValue } from './animation/animators/JSAnimation.js';
 export { animationControls } from './animation/hooks/animation-controls.js';
 export { useAnimateMini } from './animation/hooks/use-animate-style.js';
 export { useAnimate } from './animation/hooks/use-animate.svelte.js';

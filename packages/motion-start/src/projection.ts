@@ -12,7 +12,7 @@ export { calcBoxDelta } from './projection/geometry/delta-calc.js';
  */
 import { frame, frameData } from './frameloop/index.js';
 import { mix } from './utils/mix/index.js';
-import { animateValue } from './animation/animators/MainThreadAnimation.js';
+import { animateValue } from './animation/animators/JSAnimation.js';
 export { frame, animateValue as animate, mix, frameData };
 export { buildTransform } from './render/html/utils/build-transform.js';
 export { addScaleCorrector } from './projection/styles/scale-correction.js';

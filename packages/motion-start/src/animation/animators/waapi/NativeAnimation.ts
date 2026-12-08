@@ -1,9 +1,8 @@
-/** 
-based on framer-motion@11.11.11,
+/**
+based on motion@12,
 Copyright (c) 2018 Framer B.V.
 */
 
-import { startWaapiAnimation } from './index.js';
 import { createGeneratorEasing } from '../../../easing/utils/create-generator-easing.js';
 import type { ProgressTimeline } from '../../../render/dom/scroll/observe.js';
 import { browserNumberValueTypes } from '../../../render/dom/value-types/number-browser.js';
@@ -18,6 +17,8 @@ import type {
 	ValueKeyframe,
 	ValueKeyframesDefinition,
 } from '../../types.js';
+import { WithPromise } from '../../utils/WithPromise.js';
+import { startWaapiAnimation } from './index.js';
 import { attachTimeline } from './utils/attach-timeline.js';
 import { getFinalKeyframe } from './utils/get-final-keyframe.js';
 import { setCSSVar, setStyle } from './utils/style.js';
@@ -55,36 +56,36 @@ function getElementAnimationState(element: Element) {
 	return state.get(element)!;
 }
 
-export class NativeAnimation implements AnimationPlaybackControls {
-	// @ts-expect-error
-	animation: Animation;
+export class NativeAnimation extends WithPromise implements AnimationPlaybackControls {
+	animation!: Animation;
 
-	options: ValueAnimationOptions;
+	options: ValueAnimationOptions<any> = { keyframes: [] };
 
-	private pendingTimeline: ProgressTimeline | undefined;
+	protected isStopped = false;
 
-	// Resolve the current finished promise
-	// @ts-expect-error
-	private resolveFinishedPromise: VoidFunction;
+	protected finishedState = false;
 
-	// A promise that resolves when the animation is complete
-	// @ts-expect-error
-	private currentFinishedPromise: Promise<void>;
+	protected pendingTimeline: ProgressTimeline | undefined;
 
-	private setValue: (element: HTMLElement, name: string, value: string) => void;
+	private setValue?: (element: HTMLElement, name: string, value: string | number) => void;
 
-	removeAnimation: VoidFunction;
+	removeAnimation?: VoidFunction;
 
 	constructor(
-		element: Element,
-		valueName: string,
-		valueKeyframes: ValueKeyframesDefinition,
-		options: ValueAnimationOptions
+		element?: Element,
+		valueName?: string,
+		valueKeyframes?: ValueKeyframesDefinition,
+		options?: ValueAnimationOptions
 	) {
+		super();
+
+		if (!element || !valueName || valueKeyframes === undefined || !options) {
+			return;
+		}
+
 		const isCSSVar = valueName.startsWith('--');
 		this.setValue = isCSSVar ? setCSSVar : setStyle;
 		this.options = options;
-		this.updateFinishedPromise();
 
 		invariant(
 			typeof options.type !== 'string',
@@ -119,13 +120,14 @@ export class NativeAnimation implements AnimationPlaybackControls {
 		this.removeAnimation = () => state.get(element)?.delete(valueName);
 
 		const onFinish = () => {
-			this.setValue(
+			this.setValue!(
 				element as HTMLElement,
 				valueName,
 				getFinalKeyframe(valueKeyframes as string[], this.options, undefined, this.speed)
 			);
 			this.cancel();
-			this.resolveFinishedPromise();
+			this.finishedState = true;
+			this.notifyFinished();
 		};
 
 		if (!supportsWaapi()) {
@@ -141,6 +143,7 @@ export class NativeAnimation implements AnimationPlaybackControls {
 
 			if (this.pendingTimeline) {
 				attachTimeline(this.animation, this.pendingTimeline);
+				this.pendingTimeline = undefined;
 			}
 
 			getElementAnimationState(element).set(valueName, this);
@@ -148,7 +151,7 @@ export class NativeAnimation implements AnimationPlaybackControls {
 	}
 
 	get duration() {
-		return millisecondsToSeconds(this.options.duration || 300);
+		return millisecondsToSeconds(this.options.duration ?? 300);
 	}
 
 	get time() {
@@ -165,7 +168,7 @@ export class NativeAnimation implements AnimationPlaybackControls {
 	}
 
 	get speed() {
-		return this.animation ? this.animation.playbackRate : 1;
+		return this.animation?.playbackRate ?? 1;
 	}
 
 	set speed(newSpeed: number) {
@@ -174,7 +177,8 @@ export class NativeAnimation implements AnimationPlaybackControls {
 		}
 	}
 
-	get state() {
+	get state(): AnimationPlayState {
+		if (this.finishedState) return 'finished';
 		return this.animation ? this.animation.playState : 'finished';
 	}
 
@@ -183,8 +187,11 @@ export class NativeAnimation implements AnimationPlaybackControls {
 	}
 
 	play() {
+		if (this.isStopped) return;
+
 		if (this.state === 'finished') {
-			this.updateFinishedPromise();
+			this.updateFinished();
+			this.finishedState = false;
 		}
 
 		this.animation && this.animation.play();
@@ -194,50 +201,36 @@ export class NativeAnimation implements AnimationPlaybackControls {
 		this.animation && this.animation.pause();
 	}
 
-	stop() {
+	stop = () => {
+		this.isStopped = true;
+
 		if (!this.animation || this.state === 'idle' || this.state === 'finished') {
 			return;
 		}
 
 		if (this.animation.commitStyles) {
-			this.animation.commitStyles();
+			try {
+				this.animation.commitStyles();
+			} catch {}
 		}
 		this.cancel();
-	}
+		this.notifyFinished();
+	};
 
 	complete() {
 		this.animation && this.animation.finish();
 	}
 
 	cancel() {
-		this.removeAnimation();
+		this.finishedState = false;
+		this.removeAnimation?.();
 		try {
 			this.animation && this.animation.cancel();
-		} catch (e) {}
+		} catch {}
 	}
 
-	/**
-	 * A promise that resolves when the animation finishes. Only replaced when a
-	 * finished animation is replayed via play(), so awaiting an already-finished
-	 * animation resolves immediately.
-	 */
-	get finished(): Promise<void> {
-		return this.currentFinishedPromise;
-	}
-
-	/**
-	 * Allows the returned animation to be awaited or promise-chained. Currently
-	 * resolves when the animation finishes at all but in a future update could/should
-	 * reject if its cancels.
-	 */
-	then(resolve: VoidFunction, reject?: VoidFunction) {
-		return this.finished.then(resolve, reject);
-	}
-
-	private updateFinishedPromise() {
-		this.currentFinishedPromise = new Promise((resolve) => {
-			this.resolveFinishedPromise = resolve;
-		});
+	flatten() {
+		this.options.ease = 'linear';
 	}
 
 	attachTimeline(timeline: any) {

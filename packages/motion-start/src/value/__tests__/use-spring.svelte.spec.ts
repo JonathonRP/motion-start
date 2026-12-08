@@ -8,8 +8,8 @@ import UseSpringFixture from './UseSpringFixture.svelte';
 
 const startedKeyframes: number[][] = [];
 
-vi.mock('../../animation/animators/MainThreadAnimation.js', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('../../animation/animators/MainThreadAnimation.js')>();
+vi.mock('../../animation/animators/JSAnimation.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../../animation/animators/JSAnimation.js')>();
 
 	return {
 		...actual,
