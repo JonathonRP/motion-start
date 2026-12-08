@@ -4,6 +4,7 @@ import { visualElementStore } from '../../render/store.js';
 import { nextFrame, waitFor } from '../../test-utils/component-test-utils.js';
 import GestureLifecycleFixture from './GestureLifecycleFixture.svelte';
 import MeasureLayoutCommitFixture from './MeasureLayoutCommitFixture.svelte';
+import MeasureLayoutConditionalChildFixture from './MeasureLayoutConditionalChildFixture.svelte';
 import MeasureLayoutListFixture from './MeasureLayoutListFixture.svelte';
 import MotionLifecycleFixture from './MotionLifecycleFixture.svelte';
 import PortalProjectionFixture from './PortalProjectionFixture.svelte';
@@ -55,6 +56,56 @@ describe('motion component commit lifecycle', () => {
 		expect(willUpdate).toHaveBeenCalledTimes(1);
 		expect(widthsAtSnapshot).toEqual(['100px']);
 		expect(target.style.width).toBe('200px');
+	});
+
+	it('snapshots a layout container before mounting a conditional child or committing its resized style', async () => {
+		instance = mount(MeasureLayoutConditionalChildFixture, { target: document.body });
+		flushSync();
+		await nextFrame();
+
+		const target = document.querySelector('#layout-expand-target') as HTMLElement;
+		const projection = visualElementStore.get(target)?.projection;
+		expect(projection).toBeDefined();
+		expect(target.style.width).toBe('128px');
+		expect(target.querySelector('p')).toBeNull();
+
+		// Simulate realistic CSS wrapping: if <p> is inserted while width is still
+		// 128px, the container stretches to 513px tall instead of its collapsed 74px.
+		const getRect = () => {
+			const width = target.style.width === '600px' ? 600 : 128;
+			const hasCopy = target.querySelector('p') !== null;
+			const height = hasCopy ? (width === 128 ? 513 : 81) : 74;
+			return {
+				x: 0,
+				y: 0,
+				top: 0,
+				left: 0,
+				width,
+				height,
+				right: width,
+				bottom: height,
+				toJSON() {},
+			} as DOMRect;
+		};
+		vi.spyOn(target, 'getBoundingClientRect').mockImplementation(getRect);
+
+		const snapshots: Array<{ width: string; hasChild: boolean; height: number }> = [];
+		const originalWillUpdate = projection!.willUpdate.bind(projection);
+		const willUpdate = vi.spyOn(projection!, 'willUpdate').mockImplementation((...args) => {
+			snapshots.push({
+				width: target.style.width,
+				hasChild: target.querySelector('p') !== null,
+				height: target.getBoundingClientRect().height,
+			});
+			return originalWillUpdate(...args);
+		});
+
+		click('#toggle-expand');
+
+		expect(willUpdate).toHaveBeenCalledTimes(1);
+		expect(snapshots).toEqual([{ width: '128px', hasChild: false, height: 74 }]);
+		expect(target.style.width).toBe('600px');
+		expect(target.querySelector('p')).not.toBeNull();
 	});
 
 	it('does not clear the final inline style during retained-node teardown', async () => {

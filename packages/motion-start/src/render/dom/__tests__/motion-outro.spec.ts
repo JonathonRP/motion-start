@@ -399,14 +399,143 @@ describe('motionExitOutro', () => {
 		expect(config.duration).toBe(441);
 	});
 
-	it('still waits for a pre-existing animation unrelated to gesture unwinding', () => {
+	it('does not wait for a pre-existing non-exit animation on a node without exit or layout', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const { context, reserve } = createContext(true, 'popLayout');
+		const animation = { duration: 0.35, options: { type: 'spring' } };
+		const values = new Map<string, { animation?: unknown }>([['opacity', { animation }]]);
+		const visualElement = {
+			animationState: {
+				setActive: vi.fn(() => Promise.resolve()),
+				getState: () => ({ exit: { isActive: false } }),
+			},
+			children: new Set(),
+			current: node,
+			getDefaultTransition: () => undefined,
+			getProps: () => ({ initial: { opacity: 0 }, animate: { opacity: 1 } }),
+			presenceContext: null,
+			prevPresenceContext: undefined,
+			values,
+		} as unknown as VisualElement<HTMLElement>;
+
+		const stylesBefore = document.querySelectorAll('style[data-motion-pop-style]').length;
+		const config = motionExitOutro(node, { context, visualElement });
+
+		expect(values.get('opacity')?.animation).toBe(animation);
+		expect(config.duration).toBe(0);
+		expect(reserve).not.toHaveBeenCalled();
+		expect(node.dataset.motionPopId).toBeUndefined();
+		expect(document.querySelectorAll('style[data-motion-pop-style]')).toHaveLength(stylesBefore);
+	});
+
+	it('does not wait for a child pre-existing non-exit animation on a non-exiting parent', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const { context, reserve } = createContext(true, 'popLayout');
+		const child = {
+			animationState: {
+				setActive: vi.fn(() => Promise.resolve()),
+				getState: () => ({ exit: { isActive: false } }),
+			},
+			children: new Set(),
+			presenceContext: null,
+			values: new Map([['opacity', { animation: { duration: 0.3, options: { type: 'spring' } } }]]),
+		};
+		const visualElement = {
+			animationState: {
+				setActive: vi.fn(() => Promise.resolve()),
+				getState: () => ({ exit: { isActive: false } }),
+			},
+			children: new Set([child]),
+			current: node,
+			getDefaultTransition: () => undefined,
+			getProps: () => ({}),
+			presenceContext: null,
+			prevPresenceContext: undefined,
+			values: new Map(),
+		} as unknown as VisualElement<HTMLElement>;
+
+		const config = motionExitOutro(node, { context, visualElement });
+
+		expect(config.duration).toBe(0);
+		expect(reserve).not.toHaveBeenCalled();
+		expect(node.dataset.motionPopId).toBeUndefined();
+	});
+
+	it('ignores pre-existing animate animations and still retains and pins a popLayout exit', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const { context, reserve } = createContext(true, 'popLayout');
+		const values = new Map<string, { animation?: unknown }>([
+			['rotate', { animation: { duration: 5, options: { type: 'tween' } } }],
+		]);
+		const setActive = vi.fn((type: string, isActive: boolean) => {
+			if (type === 'exit' && isActive) {
+				values.set('opacity', { animation: { duration: 0.2, options: { type: 'tween' } } });
+			}
+			return new Promise(() => undefined);
+		});
+		const visualElement = {
+			animationState: {
+				setActive,
+				getState: () => ({ exit: { isActive: false } }),
+			},
+			children: new Set(),
+			current: node,
+			getDefaultTransition: () => undefined,
+			getProps: () => ({ exit: { opacity: 0, transition: { duration: 0.2 } } }),
+			presenceContext: null,
+			prevPresenceContext: undefined,
+			values,
+		} as unknown as VisualElement<HTMLElement>;
+
+		const stylesBefore = document.querySelectorAll('style[data-motion-pop-style]').length;
+		const config = motionExitOutro(node, { context, visualElement });
+
+		expect(config.duration).toBe(241);
+		expect(reserve).toHaveBeenCalledWith(241);
+		expect(node.dataset.motionPopId).toBeDefined();
+		expect(document.querySelectorAll('style[data-motion-pop-style]')).toHaveLength(stylesBefore + 1);
+
+		flushPendingMotionExitLayout(node);
+		expect(document.querySelectorAll('style[data-motion-pop-style]')).toHaveLength(stylesBefore);
+	});
+
+	it('does not inject a popLayout stylesheet when a node has nothing to animate out', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const { context } = createContext(true, 'popLayout');
+		const visualElement = {
+			animationState: { setActive: vi.fn(() => Promise.resolve()) },
+			children: new Set(),
+			current: node,
+			getDefaultTransition: () => undefined,
+			getProps: () => ({}),
+			presenceContext: null,
+			prevPresenceContext: undefined,
+			values: new Map(),
+		} as unknown as VisualElement<HTMLElement>;
+
+		const stylesBefore = document.querySelectorAll('style[data-motion-pop-style]').length;
+		const config = motionExitOutro(node, { context, visualElement });
+
+		expect(config.duration).toBe(0);
+		expect(node.dataset.motionPopId).toBeUndefined();
+		expect(document.querySelectorAll('style[data-motion-pop-style]')).toHaveLength(stylesBefore);
+	});
+
+	it('still waits for an exit animation that an ancestor already activated', () => {
 		const node = document.createElement('div');
 		document.body.appendChild(node);
 		const { context } = createContext();
 		const animation = { duration: 0.35, options: { type: 'spring' } };
 		const values = new Map<string, { animation?: unknown }>([['opacity', { animation }]]);
 		const visualElement = {
-			animationState: { setActive: vi.fn(() => Promise.resolve()) },
+			animationState: {
+				setActive: vi.fn(() => Promise.resolve()),
+				getState: () => ({ exit: { isActive: true } }),
+			},
 			children: new Set(),
 			current: node,
 			getDefaultTransition: () => undefined,

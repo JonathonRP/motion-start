@@ -170,6 +170,42 @@ function stopGestureAnimations(visualElement: VisualElement<HTMLElement | SVGEle
 	return unwinding as ReadonlySet<unknown>;
 }
 
+/**
+ * Collect animations that were already running before `setActive('exit', true)`
+ * (such as an in-flight `animate` enter animation or repeating loop) so
+ * non-exiting elements inside an ancestor `AnimatePresence` are not retained
+ * by their own enter animations. Nodes whose exit was already activated (for
+ * example by an exiting ancestor variant or an earlier child outro) keep their
+ * running exit animations eligible for retention.
+ */
+function collectPreExitAnimations(
+	visualElement: VisualElement<HTMLElement | SVGElement | unknown>,
+	target: Set<unknown>,
+	preserveUninstrumentedChildren: boolean,
+	rootAlreadyExiting: boolean,
+	isRoot = true
+) {
+	const exitAlreadyActive =
+		(isRoot ? rootAlreadyExiting : visualElement.presenceContext?.isPresent === false) ||
+		visualElement.animationState?.getState?.()?.exit?.isActive === true;
+
+	if (!exitAlreadyActive && (isRoot || !preserveUninstrumentedChildren || visualElement.animationState)) {
+		for (const value of visualElement.values.values()) {
+			if (value.animation) target.add(value.animation);
+		}
+	}
+
+	for (const child of visualElement.children) {
+		collectPreExitAnimations(
+			child as VisualElement<HTMLElement | SVGElement | unknown>,
+			target,
+			preserveUninstrumentedChildren,
+			false,
+			false
+		);
+	}
+}
+
 function getRunningTreeDuration(
 	visualElement: VisualElement<HTMLElement | SVGElement | unknown>,
 	ignore?: ReadonlySet<unknown>
@@ -537,28 +573,44 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 		complete(element.presenceContext?.id ?? 'outro', completedExit);
 	}
 
+	const wasAlreadyExiting = element.presenceContext?.isPresent === false;
 	element.prevPresenceContext = element.presenceContext;
 	element.presenceContext = makePresenceContext(element, context, () => finish());
 	if (element.projection) {
 		element.projection.isPresent = false;
-	}
-	if (motionNode instanceof HTMLElement) {
-		previousPointerEvents = motionNode.style.pointerEvents;
-		motionNode.dataset.motionPrevPointerEvents = previousPointerEvents;
-		motionNode.style.pointerEvents = 'none';
 	}
 
 	const previousLayoutBox: Box | undefined = element.projection?.layout?.layoutBox;
 	// Upstream avoids refreshing sibling presence context when this flag is
 	// false while the exiting child's own presence still changes.
 	const projectionRoot = markProjectionWillUpdate(element, context.presenceAffectsLayout);
+
+	const gestureUnwind = stopGestureAnimations(element);
+	const ignoredAnimations = new Set<unknown>(gestureUnwind);
+	const timing = getConfiguredExitTiming(element);
+	collectPreExitAnimations(element, ignoredAnimations, timing.when === 'afterChildren', wasAlreadyExiting);
+
+	const exitAnimation = element.animationState?.setActive('exit', true) ?? Promise.resolve();
+	const layoutDuration = getConfiguredLayoutDuration(element);
+	const exitDuration = getExitDuration(element, ignoredAnimations);
+	const duration = retainThroughCompletion(exitDuration > 0 ? exitDuration + getFrameElapsed() : 0);
+
+	if (duration > 0 && motionNode instanceof HTMLElement) {
+		previousPointerEvents = motionNode.style.pointerEvents;
+		motionNode.dataset.motionPrevPointerEvents = previousPointerEvents;
+		motionNode.style.pointerEvents = 'none';
+	}
+
 	// Only the outermost exiting node leaves the flow, for the same reason
 	// `finish` skips nested nodes in `wait` mode: a motion element inside an
 	// exiting subtree has no exit of its own to play, so pulling it out of flow
 	// just scrambles content that is still on screen. The ancestor is pinned and
 	// removed whole. Without this a page of demos injected a stylesheet per
 	// nested element on every navigation.
-	if (context.mode === 'popLayout' && !hasExitingAncestor(motionNode)) {
+	// Likewise, a node with nothing to animate out detaches immediately and
+	// must not inject a `popLayout` stylesheet on every toggle.
+	const poppedLayout = duration > 0 && context.mode === 'popLayout' && !hasExitingAncestor(motionNode);
+	if (poppedLayout) {
 		// Deliberately not captured for release at the end of the outro. Svelte
 		// keeps the node mounted past its transition (see `finish`), and putting
 		// it back into flow there re-stretches the parent for the remainder — a
@@ -571,11 +623,6 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 		(projectionRoot as { update?: VoidFunction } | undefined)?.update?.();
 	}
 
-	const gestureUnwind = stopGestureAnimations(element);
-	const exitAnimation = element.animationState?.setActive('exit', true) ?? Promise.resolve();
-	const layoutDuration = getConfiguredLayoutDuration(element);
-	const exitDuration = getExitDuration(element, gestureUnwind);
-	const duration = retainThroughCompletion(exitDuration > 0 ? exitDuration + getFrameElapsed() : 0);
 	let completedExit = true;
 	pendingExitFinish.set(motionNode, () => finish(false));
 	exitAnimation.then(
@@ -596,11 +643,11 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 		duration,
 		tick(t) {
 			if (t === 0) {
-				if (motionNode instanceof HTMLElement) {
+				if (motionNode instanceof HTMLElement && motionNode.dataset.motionPrevPointerEvents !== undefined) {
 					motionNode.style.pointerEvents = previousPointerEvents;
 					delete motionNode.dataset.motionPrevPointerEvents;
 				}
-				if (context.mode !== 'popLayout') {
+				if (context.mode !== 'popLayout' || (!poppedLayout && !hasExitingAncestor(motionNode))) {
 					const finalProjectionRoot =
 						markProjectionWillUpdate(element, context.presenceAffectsLayout) ?? projectionRoot;
 					if (finalProjectionRoot) {
