@@ -2,24 +2,64 @@
  * based on framer-motion@11.11.11,
  * Copyright (c) 2018 Framer B.V.
  */
-import { describe, it, expect } from 'vitest';
-import { frame, cancelFrame, frameSteps, frameData } from '..';
+import { describe, expect, it } from 'vitest';
+import { delay } from '../../utils/delay.js';
+import { cancelFrame, frame, frameData, frameSteps } from '..';
+import { stepsOrder } from '../order.js';
 
 describe('frame', () => {
+	it('exports stepsOrder starting with setup', () => {
+		expect(stepsOrder).toEqual(['setup', 'read', 'resolveKeyframes', 'update', 'preRender', 'render', 'postRender']);
+	});
+
 	it('fires callbacks in the correct order', () => {
 		return new Promise<void>((resolve, reject) => {
-			const order: number[] = [];
+			const order: string[] = [];
 
-			frame.read(() => order.push(0));
-			frame.update(() => order.push(1));
-			frame.preRender(() => order.push(2));
-			frame.render(() => order.push(3));
 			frame.postRender(() => {
-				order.push(4);
-				if (order[0] === 0 && order[1] === 1 && order[2] === 2 && order[3] === 3 && order[4] === 4) {
+				order.push('postRender');
+				try {
+					expect(order).toEqual(stepsOrder);
 					resolve();
-				} else {
-					reject(order);
+				} catch (error) {
+					reject(error);
+				}
+			});
+			frame.render(() => order.push('render'));
+			frame.preRender(() => order.push('preRender'));
+			frame.update(() => order.push('update'));
+			frame.resolveKeyframes(() => order.push('resolveKeyframes'));
+			frame.read(() => order.push('read'));
+			frame.setup(() => order.push('setup'));
+		});
+	});
+
+	it('cancels setup callbacks', () => {
+		return new Promise<void>((resolve, reject) => {
+			let hasFired = false;
+
+			const process = frame.setup(() => {
+				hasFired = true;
+			});
+			cancelFrame(process);
+
+			frame.postRender(() => (hasFired ? reject(hasFired) : resolve()));
+		});
+	});
+
+	it('fires delay callbacks in setup before read on the same frame', () => {
+		return new Promise<void>((resolve, reject) => {
+			const order: string[] = [];
+
+			frame.read(() => order.push('read'));
+			delay(() => order.push('delay'), 0);
+
+			frame.postRender(() => {
+				try {
+					expect(order).toEqual(['delay', 'read']);
+					resolve();
+				} catch (error) {
+					reject(error);
 				}
 			});
 		});
@@ -73,10 +113,7 @@ describe('frame', () => {
 		return new Promise((resolve: Function, reject: Function) => {
 			frame.update(({ delta: defaultElapsed }) => {
 				setTimeout(
-					() =>
-						frame.update(({ delta }) =>
-							delta === defaultElapsed ? resolve() : reject(defaultElapsed, delta)
-						),
+					() => frame.update(({ delta }) => (delta === defaultElapsed ? resolve() : reject(defaultElapsed, delta))),
 					50
 				);
 			});

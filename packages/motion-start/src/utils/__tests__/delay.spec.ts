@@ -3,10 +3,10 @@
  * https://github.com/motiondivision/motion
  */
 
-import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { frame, frameData, frameSteps } from '../../frameloop/index.js';
 import { delay } from '../delay.js';
 import { MotionGlobalConfig } from '../GlobalConfig.js';
-import { frameData, frameSteps } from '../../frameloop/index.js';
 
 describe('delay', () => {
 	beforeEach(() => {
@@ -22,7 +22,8 @@ describe('delay', () => {
 	const advanceFrames = (ms: number) => {
 		frameData.timestamp += ms;
 		const frameInfo = { timestamp: frameData.timestamp, delta: ms, isProcessing: true };
-		// Process the read step where delay schedules its callback
+		// Process setup before read (delay schedules on setup)
+		frameSteps.setup.process(frameInfo);
 		frameSteps.read.process(frameInfo);
 	};
 
@@ -67,5 +68,20 @@ describe('delay', () => {
 		advanceFrames(50);
 
 		expect(callback).not.toBeCalled();
+	});
+
+	test('fires during setup before read callbacks on the same frame', () => {
+		const order: string[] = [];
+
+		frame.read(() => {
+			order.push('read');
+		});
+		delay(() => {
+			order.push('delay');
+		}, 50);
+
+		advanceFrames(60);
+
+		expect(order).toEqual(['delay', 'read']);
 	});
 });

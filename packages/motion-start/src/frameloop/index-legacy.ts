@@ -1,5 +1,5 @@
-import { frame, cancelFrame } from './index.js';
-import { stepsOrder } from './batcher.js';
+import { cancelFrame, frame } from './index.js';
+import { stepsOrder } from './order.js';
 import type { Process } from './types.js';
 
 /**
