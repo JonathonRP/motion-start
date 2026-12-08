@@ -1,5 +1,16 @@
 # motion-start
 
+## 0.2.0-next.8
+
+### Patch Changes
+
+- cb5aec1: Flatten motion component construction by folding `MotionScope` and `MeasureLayoutRenderer` into a single compiled `MotionComponent.svelte`, passing `UseRender` and `forwardMotionProps` directly without the `createUseRender` shim, and removing the unused `tagProxy` helper.
+- 1a66e2f: Add the leading `setup` frameloop step, extract `stepsOrder` into `frameloop/order.ts`, and move `delay()` scheduling from `frame.read` to `frame.setup`.
+- 72f5c7b: Consolidate `DeprecatedLayoutGroupContext` into `LayoutGroupContext` and `LazyContext` into `MotionConfigContext`, preserving the `useDeprecatedLayoutGroupContext` export and bidirectional `<MotionConfig>` / `<LazyMotion>` nesting.
+- 4b00864: Prune removed feature listener symbols from `UseRender`'s attachment key cache so re-bound event listeners do not retain stale symbol entries.
+- 638501b: Remove deprecated `CustomValueType` support across types, value resolution, and `transform` for upstream Motion v12.8.0 parity.
+- 1ebfdbf: Remove the internal `renderRequest` `MotionValue` event and fold `VisualElement` render scheduling into its single `change` subscription (upstream Motion v12.23.9 parity).
+
 ## 0.2.0-next.7
 
 ### Patch Changes
