@@ -28,7 +28,6 @@ export interface MotionValueEventCallbacks<V> {
 	animationComplete: () => void;
 	animationCancel: () => void;
 	change: (latestValue: V) => void;
-	renderRequest: () => void;
 }
 
 /**
@@ -313,13 +312,12 @@ export class MotionValue<V = any> {
 	 * ```
 	 *
 	 * @param latest - Latest value to set.
-	 * @param render - Whether to notify render subscribers. Defaults to `true`
 	 *
 	 * @public
 	 */
-	set(v: V, render = true) {
-		if (!render || !this.passiveEffect) {
-			this.updateAndNotify(v, render);
+	set(v: V) {
+		if (!this.passiveEffect) {
+			this.updateAndNotify(v);
 		} else {
 			this.passiveEffect(v, this.updateAndNotify);
 		}
@@ -344,7 +342,7 @@ export class MotionValue<V = any> {
 		if (this.stopPassiveEffect) this.stopPassiveEffect();
 	}
 
-	updateAndNotify = (v: V, render = true) => {
+	updateAndNotify = (v: V) => {
 		const currentTime = time.now();
 
 		/**
@@ -367,11 +365,6 @@ export class MotionValue<V = any> {
 			}
 
 			this.#reactiveSubscribers?.notify();
-		}
-
-		// Update render subscribers
-		if (render && this.events.renderRequest) {
-			this.events.renderRequest.notify(this._current);
 		}
 	};
 
