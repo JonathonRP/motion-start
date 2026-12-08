@@ -21,7 +21,6 @@ import { millisecondsToSeconds, secondsToMilliseconds } from '../../utils/time-c
 import { clamp } from '../../utils/clamp.js';
 import { invariant } from '../../utils/errors.js';
 import { frameloopDriver } from './drivers/driver-frameloop.js';
-import { time } from '../../frameloop/sync-time.js';
 import { getFinalKeyframe } from './waapi/utils/get-final-keyframe.js';
 import { isGenerator } from '../generators/utils/is-generator.js';
 
@@ -399,7 +398,7 @@ export class MainThreadAnimation<T extends string | number> extends BaseAnimatio
 		 * elapsed since the previous frame would be rebased at the new speed.
 		 */
 		if (hasChanged && this.driver) {
-			this.updateTime(time.now());
+			this.updateTime(this.driver.now());
 		}
 
 		this.playbackSpeed = newSpeed;
