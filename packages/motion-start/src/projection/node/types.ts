@@ -9,9 +9,20 @@ import type { Point, Box, Delta } from '../geometry/types.js';
 import type { NodeStack } from '../shared/stack.js';
 import type { AnimationPlaybackControls } from '../../animation/types.js';
 import type { FlatTree } from '../../render/utils/flat-tree.js';
-import type { InitialPromotionConfig } from '../../context/SwitchLayoutGroupContext.js';
 import type { MotionStyle } from '../../motion/types.js';
 import type { VisualElement } from '../../render/VisualElement.svelte.js';
+
+export type InitialPromotionConfig = {
+	/**
+	 * The initial transition to use when the elements in this group mount (and automatically promoted).
+	 * Subsequent updates should provide a transition in the promote method.
+	 */
+	transition?: Transition;
+	/**
+	 * If the follow tree should preserve its opacity when the lead is promoted on mount
+	 */
+	shouldPreserveFollowOpacity?: <I>(member: IProjectionNode<I>) => boolean;
+};
 
 export interface Measurements {
 	animationId: number;

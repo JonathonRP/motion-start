@@ -11,7 +11,6 @@ import { useMotionConfigContext } from '../../context/MotionConfigContext.svelte
 import { type MotionContext, useMotionContext } from '../../context/MotionContext/index.js';
 import { useMotionOutroContext } from '../../context/OutroContext.svelte.js';
 import { usePresenceContext } from '../../context/PresenceContext.svelte.js';
-import { type InitialPromotionConfig, useSwitchLayoutGroupContext } from '../../context/SwitchLayoutGroupContext.js';
 import { microtask } from '../../frameloop/microtask.js';
 import type { IProjectionNode } from '../../projection/node/types.js';
 import type { CreateVisualElement } from '../../render/types.js';
@@ -35,7 +34,6 @@ export function useVisualElement<Instance, RenderState>(
 	const motionConfigContext = useMotionConfigContext();
 	const motionOutroContext = useMotionOutroContext();
 	const reducedMotionContext = $derived(motionConfigContext.reducedMotion);
-	const initialLayoutGroupConfig = $derived(useSwitchLayoutGroupContext());
 
 	let visualElement = $state<VisualElement<Instance> | null>(null);
 
@@ -72,7 +70,7 @@ export function useVisualElement<Instance, RenderState>(
 			ProjectionNode &&
 			(visualElement.type === 'html' || visualElement.type === 'svg')
 		) {
-			createProjectionNode(visualElement, props(), ProjectionNode, initialLayoutGroupConfig);
+			createProjectionNode(visualElement, props(), ProjectionNode);
 		}
 	});
 
@@ -157,8 +155,7 @@ export function useVisualElement<Instance, RenderState>(
 function createProjectionNode(
 	visualElement: VisualElement<any>,
 	props: MotionProps,
-	ProjectionNodeConstructor: new (...args: any[]) => IProjectionNode<unknown>,
-	initialPromotionConfig?: InitialPromotionConfig | null
+	ProjectionNodeConstructor: new (...args: any[]) => IProjectionNode<unknown>
 ) {
 	const { layoutId, layout, drag, dragConstraints, layoutScroll, layoutRoot } = props;
 
@@ -175,7 +172,6 @@ function createProjectionNode(
 			return visualElement;
 		},
 		animationType: typeof layout === 'string' ? (layout as 'size' | 'position' | 'both' | 'preserve-aspect') : 'both',
-		initialPromotionConfig: initialPromotionConfig ?? undefined,
 		layoutScroll,
 		layoutRoot,
 	});

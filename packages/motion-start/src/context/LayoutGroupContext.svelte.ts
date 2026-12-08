@@ -9,8 +9,6 @@ import type { NodeGroup } from '../projection/node/group.js';
 export interface LayoutGroupContext {
 	id?: string;
 	group?: NodeGroup;
-	forceRender?: VoidFunction;
-	key?: number;
 }
 
 // Context key
