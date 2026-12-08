@@ -9,7 +9,7 @@ import type { VisualElement } from '../../render/VisualElement.svelte.js';
 import type { CreateVisualElement } from '../../render/types.js';
 import type { Feature } from './Feature.js';
 import type MeasureLayout from './layout/MeasureLayout.svelte';
-import type { Ref } from '../../utils/safe-react-types.js';
+import type { RefCallBack } from '../../utils/safe-react-types.js';
 import type { Component } from 'svelte';
 
 export type Expand<T> = T extends infer O ? { [K in keyof O]: O[K] } : never;
@@ -60,7 +60,7 @@ export type LazyFeatureBundle = () => Promise<FeatureBundle>;
 export type RenderComponent<Instance, RenderState> = Component<{
 	Component: string | Component<any>;
 	props: MotionProps;
-	ref: Ref<Instance>;
+	ref: RefCallBack<Instance>;
 	visualState: VisualState<Instance, RenderState>;
 	isStatic: boolean;
 	visualElement?: VisualElement<Instance>;

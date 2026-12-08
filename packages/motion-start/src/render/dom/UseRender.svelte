@@ -61,7 +61,7 @@ const appearBootstrapHtml = untrack(() =>
 );
 
 const styleAttachmentKey = createAttachmentKey();
-const listenerAttachmentKeys = Object.create(null) as Record<symbol, symbol>;
+const listenerAttachmentKeys = new Map<symbol, symbol>();
 
 function isCustomStyleProperty(key: string) {
 	return key.startsWith('--') || key.includes('-');
@@ -167,14 +167,29 @@ const elementProps = $derived.by(() => {
 	}
 	withAttachments[styleAttachmentKey] = styleAttachment;
 
-	const listeners = visualElement?.listeners ?? {};
-	for (const key of Object.getOwnPropertySymbols(listeners)) {
-		let attachmentKey = listenerAttachmentKeys[key];
-		if (!attachmentKey) {
-			attachmentKey = createAttachmentKey();
-			listenerAttachmentKeys[key] = attachmentKey;
+	const listeners = visualElement?.listeners;
+	const activeListenerKeys = listeners ? Object.getOwnPropertySymbols(listeners) : [];
+
+	if (!listeners || activeListenerKeys.length === 0) {
+		listenerAttachmentKeys.clear();
+	} else {
+		if (listenerAttachmentKeys.size > 0) {
+			const activeKeySet = new Set(activeListenerKeys);
+			for (const cachedKey of listenerAttachmentKeys.keys()) {
+				if (!activeKeySet.has(cachedKey)) {
+					listenerAttachmentKeys.delete(cachedKey);
+				}
+			}
 		}
-		withAttachments[attachmentKey] = listeners[key];
+
+		for (const key of activeListenerKeys) {
+			let attachmentKey = listenerAttachmentKeys.get(key);
+			if (!attachmentKey) {
+				attachmentKey = createAttachmentKey();
+				listenerAttachmentKeys.set(key, attachmentKey);
+			}
+			withAttachments[attachmentKey] = listeners[key];
+		}
 	}
 
 	return withAttachments;
@@ -185,19 +200,11 @@ const elementProps = $derived.by(() => {
 // drag feature's addListeners() can be called before projection is ready.
 const motionRef: Attachment<HTMLElement | SVGElement> = (node) => {
 	return untrack(() => {
-		if (typeof ref === 'function') {
-			ref(node);
-		} else if (ref) {
-			(ref as any).current = node;
-		}
+		ref(node);
 
 		return () => {
 			flushPendingMotionExitLayout(node);
-			if (typeof ref === 'function') {
-				ref(null);
-			} else if (ref) {
-				(ref as any).current = null;
-			}
+			ref(null);
 		};
 	});
 };
