@@ -286,7 +286,11 @@ function getConfiguredExitTreeDuration(visualElement: VisualElement<HTMLElement 
 
 function getConfiguredLayoutDuration(visualElement: VisualElement<HTMLElement | SVGElement | unknown>) {
 	const projection = visualElement.projection;
-	if (!projection || (!projection.options.layout && !projection.options.layoutId)) return 0;
+	// Only `layoutId` participates in a shared-element crossfade on unmount.
+	// Plain `layout` / `layout="position"` nodes have no exit layout transition
+	// of their own and must detach immediately rather than staying pinned by
+	// an ancestor `AnimatePresence`.
+	if (!projection || !projection.options.layoutId) return 0;
 
 	const transition = projection.options.transition || visualElement.getDefaultTransition() || defaultLayoutTransition;
 	const layoutTransition = transition ? getValueTransition(transition, 'layout') : undefined;

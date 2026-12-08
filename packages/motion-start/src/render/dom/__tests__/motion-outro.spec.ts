@@ -740,4 +740,24 @@ describe('motionExitOutro', () => {
 		expect(siblingWillUpdate).not.toHaveBeenCalled();
 		expect(update).toHaveBeenCalledTimes(1);
 	});
+
+	it('does not retain or popLayout-pin a layout-only node without layoutId or exit', () => {
+		const node = document.createElement('p');
+		document.body.appendChild(node);
+		const { context, reserve } = createContext(true, 'popLayout');
+		const { projection, visualElement } = createVisualElement(node, { duration: 1 });
+		projection.options = {
+			layout: 'position',
+			transition: { duration: 1 },
+		};
+
+		const beforeStyles = document.querySelectorAll('style[data-motion-pop-style]').length;
+		const config = motionExitOutro(node, { context, visualElement });
+
+		expect(config.duration).toBe(0);
+		expect(reserve).not.toHaveBeenCalled();
+		expect(node.dataset.motionPopId).toBeUndefined();
+		expect(node.style.pointerEvents).toBe('');
+		expect(document.querySelectorAll('style[data-motion-pop-style]')).toHaveLength(beforeStyles);
+	});
 });
