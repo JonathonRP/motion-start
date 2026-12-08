@@ -1,7 +1,7 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
-import { cn } from '$lib/utils';
+import { cn } from '#lib/utils.ts';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion-start';
 
 export let magnification = 60;

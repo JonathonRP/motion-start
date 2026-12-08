@@ -14,8 +14,8 @@ let rotateY = useTransform(x, [-100, 100], [-60, 60]);
         <motion.div
             id="drag3dtransform"
             style={{
-                left: -25,
-                top: -25,
+                left: "-25px",
+                top: "-25px",
                 position: "relative",
                 cursor: "grab",
                 x,

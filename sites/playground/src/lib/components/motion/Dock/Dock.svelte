@@ -3,7 +3,7 @@
 <script lang="ts">
 import { motion } from 'motion-start';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '$lib/utils';
+import { cn } from '#lib/utils.ts';
 
 interface DockProps extends VariantProps<typeof dockVariants> {
 	className?: string;

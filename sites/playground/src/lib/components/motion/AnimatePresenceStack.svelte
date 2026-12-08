@@ -1,7 +1,7 @@
 <!-- https://codesandbox.io/p/sandbox/gm9n3c?file=/src/index.js -->
 
 <script lang="ts">
-import Card from '$lib/components/Card.svelte';
+import Card from '#lib/components/Card.svelte';
 import { AnimatePresence } from 'motion-start';
 import Box from '../Box.svelte';
 

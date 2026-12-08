@@ -21,7 +21,9 @@ let error = $state('');
 let loading = $state(true);
 
 // Get test name from URL params
-afterNavigate(() => {
+afterNavigate(({ shallow, type }) => {
+	if (shallow && type === 'goto') return;
+
 	const test = page.url.searchParams.get('test');
 	if (test && test !== testName) {
 		testName = test;
@@ -76,7 +78,7 @@ async function loadFixture(name: string) {
                 {#each Object.keys(fixtures).sort() as path (path)}
                     {@const name = fixtureNameFromPath(path)}
                     <li>
-                        <a href={resolve(`/?test=${encodeURIComponent(name)}` as `/?test=${string}`, {})}>{name}</a>
+                        <a href={`${resolve('/')}?test=${encodeURIComponent(name)}`}>{name}</a>
                     </li>
                 {/each}
             </ul>

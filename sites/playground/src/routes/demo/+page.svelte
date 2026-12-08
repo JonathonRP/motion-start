@@ -1,5 +1,5 @@
 <script lang="ts">
-    import * as Card from "$lib/components/ui/card";
+    import * as Card from "#lib/components/ui/card/index.ts";
     import {
         AnimateLayout,
         AnimatePresenceAffectsLayout,
@@ -25,11 +25,11 @@
         WhileDragEffect,
         WhileHoverEffect,
         WhileTapEffect,
-    } from "$lib/components/motion";
+    } from "#lib/components/motion/index.ts";
 
     import { RenderScan } from "svelte-render-scan";
-    import { dev } from "$app/environment";
-    import Box from "$lib/components/Box.svelte";
+    import { dev } from '$app/env';
+    import Box from "#lib/components/Box.svelte";
 </script>
 
 {#if dev}

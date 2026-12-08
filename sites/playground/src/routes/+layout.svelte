@@ -1,5 +1,5 @@
 <script>
-import { Navbar } from '$lib/components/motion';
+import { Navbar } from '#lib/components/motion/index.ts';
 import '../app.css';
 import { ModeWatcher, setMode } from 'mode-watcher';
 // let { children } = $props()
