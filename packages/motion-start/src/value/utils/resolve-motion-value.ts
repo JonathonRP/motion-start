@@ -4,8 +4,6 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import type { MotionValue } from '../index.js';
-import { isCustomValue } from '../../utils/resolve-value.js';
-import type { CustomValueType } from '../../types.js';
 import { isMotionValue } from './is-motion-value.js';
 
 /**
@@ -15,9 +13,10 @@ import { isMotionValue } from './is-motion-value.js';
  *
  * @internal
  */
-function resolveMotionValue(value?: string | number | CustomValueType | MotionValue): string | number {
-	const unwrappedValue = isMotionValue(value) ? value.get() : value;
-	return isCustomValue(unwrappedValue) ? unwrappedValue.toValue() : unwrappedValue;
+function resolveMotionValue(value: string | number | MotionValue): string | number;
+function resolveMotionValue(value?: string | number | MotionValue): string | number | undefined;
+function resolveMotionValue(value?: string | number | MotionValue): string | number | undefined {
+	return isMotionValue(value) ? value.get() : value;
 }
 
 export { resolveMotionValue };

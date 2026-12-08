@@ -9,7 +9,7 @@ import type { AnimationControls } from '../animation/types.js';
 import type { DraggableProps } from '../gestures/drag/types.js';
 import type { FocusHandlers, HoverHandlers, PanHandlers, TapHandlers } from '../gestures/types.js';
 import type { EventProps } from '../render/types.js';
-import type { MakeCustomValueType, Omit, Target, TargetAndTransition, Transition, Variants } from '../types.js';
+import type { Omit, Target, TargetAndTransition, Transition, Variants } from '../types.js';
 import type { MotionValue } from '../value/index.js';
 import type { LayoutProps } from './features/layout/types.js';
 import type { ViewportProps } from './features/viewport/types.js';
@@ -65,9 +65,9 @@ export interface CustomStyles {
 	image?: string;
 }
 
-export type MakeMotion<T> = MakeCustomValueType<{
-	[K in keyof T]: T[K] | MotionValue<number> | MotionValue<string> | MotionValue<any>; // A permissive type for Custom value types
-}>;
+export type MakeMotion<T> = {
+	[K in keyof T]: T[K] | MotionValue<number> | MotionValue<string> | MotionValue<any>;
+};
 
 type MotionCSSOmittedKeys = Extract<
 	'x' | 'y' | 'z' | 'rotate' | 'scale' | 'perspective' | 'translate' | 'translateX' | 'translateY' | 'translateZ',
@@ -92,11 +92,7 @@ export type MotionCSSVariables = {
 /**
  * @public
  */
-export interface MotionStyle
-	extends MotionCSS,
-		MotionTransform,
-		MakeMotion<SVGPathProperties>,
-		MakeCustomValueType<CustomStyles> {}
+export interface MotionStyle extends MotionCSS, MotionTransform, MakeMotion<SVGPathProperties>, CustomStyles {}
 
 export type OnUpdate = (v: Target) => void;
 

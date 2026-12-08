@@ -3,7 +3,7 @@
  * https://github.com/motiondivision/motion
  */
 
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import { transform } from '../transform.js';
 
 describe('transform', () => {
@@ -54,6 +54,33 @@ describe('transform', () => {
 
 		test('transforms strings with units', () => {
 			expect(transform(0.5, [0, 1], ['0px', '100px'])).toBe('50px');
+		});
+	});
+
+	describe('mixer option', () => {
+		test('supports a custom mixer in immediate form', () => {
+			const result = transform(0.5, [0, 1], [{ value: 0 }, { value: 10 }], {
+				mixer: (from, to) => (p) => ({ value: from.value + (to.value - from.value) * p * 2 }),
+			});
+			expect(result).toEqual({ value: 10 });
+		});
+
+		test('supports a custom mixer in curried form', () => {
+			const converter = transform([0, 1], ['a', 'b'], {
+				mixer: (from, to) => (p) => `${from}->${to}@${p}`,
+			});
+			expect(converter(0.25)).toBe('a->b@0.25');
+		});
+
+		test('does not automatically invoke .mix() on output values', () => {
+			const mixSpy = vi.fn(() => () => ({ x: 999 }));
+			const from = { x: 0, mix: mixSpy };
+			const to = { x: 100, mix: mixSpy };
+
+			const result = transform(0.5, [0, 1], [from, to]);
+
+			expect(mixSpy).not.toHaveBeenCalled();
+			expect(result.x).toBe(50);
 		});
 	});
 });

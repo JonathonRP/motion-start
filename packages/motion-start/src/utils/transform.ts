@@ -6,10 +6,8 @@ Copyright (c) 2018 Framer B.V.
 // TODO: would love to use svelte Easing here instead. and maybe interpolate?
 // import type { Easing } from 'popmotion';
 // import { interpolate } from 'popmotion';
-// import type { CustomValueType } from '../types.js';
 
 import type { EasingFunction } from '../easing/types.js';
-import type { CustomValueType } from '../types.js';
 import { interpolate } from './interpolate.js';
 
 /**
@@ -39,12 +37,6 @@ export interface TransformOptions<T> {
 	 */
 	mixer?: (from: T, to: T) => (v: number) => any;
 }
-
-const isCustomValueType = (v: any): v is CustomValueType => {
-	return v && typeof v === 'object' && v.mix;
-};
-
-const getMixer = (v: any) => (isCustomValueType(v) ? v.mix : undefined);
 
 /**
  * Transforms numbers into other values by mapping them from an input range to an output range.
@@ -132,10 +124,7 @@ export function transform<T>(
 	const outputRange = args[2 + argOffset] as T[];
 	const options = args[3 + argOffset] as TransformOptions<T>;
 
-	const interpolator = interpolate(inputRange, outputRange, {
-		mixer: getMixer(outputRange[0]),
-		...options,
-	});
+	const interpolator = interpolate(inputRange, outputRange, options);
 
 	return useImmediate ? interpolator(inputValue) : interpolator;
 }
