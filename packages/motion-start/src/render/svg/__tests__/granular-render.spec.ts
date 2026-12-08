@@ -145,4 +145,66 @@ describe('SVGVisualElement granular dirty-slot rendering', () => {
 
 		expect(cancelledGetBBox).not.toHaveBeenCalled();
 	});
+
+	it('preserves unrelated inline transform on <path>, rebuilds computed transform when explicit transform empties, and keeps root <svg> origin precedence', async () => {
+		// 1. Pre-existing inline transform on <path> is preserved when animating only opacity
+		const opacity = motionValue(0.5);
+		const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		path.style.transform = 'rotate(45deg)';
+		(path as unknown as SVGGraphicsElement).getBBox = vi.fn(() => ({ x: 0, y: 0, width: 100, height: 100 }) as DOMRect);
+
+		const vePath = createSVGVisualElement({ style: { opacity } } as MotionProps, { opacity: 0.5 });
+		vePath.mount(path);
+		opacity.set(0.8);
+		await nextFrame();
+		expect(path.style.transform).toBe('rotate(45deg)');
+		vePath.unmount();
+
+		// 2. Clearing explicit transform on <path> falls back to x=50
+		const x = motionValue(50);
+		const transform = motionValue('scale(2)');
+		const path2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		(path2 as unknown as SVGGraphicsElement).getBBox = vi.fn(
+			() => ({ x: 0, y: 0, width: 100, height: 100 }) as DOMRect
+		);
+
+		const vePath2 = createSVGVisualElement({ style: { x, transform } } as MotionProps, {
+			x: 50,
+			transform: 'scale(2)',
+		});
+		vePath2.mount(path2);
+		await nextFrame();
+		expect(path2.style.transform).toBe('scale(2)');
+
+		transform.set('');
+		vePath2.render();
+		expect(path2.style.transform).toBe('translateX(50px)');
+		vePath2.unmount();
+
+		// 3. Root <svg> keeps composite origin precedence and falls back from empty explicit transform
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		const rootX = motionValue(40);
+		const rootTransform = motionValue('scale(2)');
+		const originX = motionValue(0.2);
+		const transformOrigin = motionValue('10px 10px');
+
+		const veSvg = createSVGVisualElement(
+			{ style: { x: rootX, transform: rootTransform, originX, transformOrigin } } as MotionProps,
+			{ x: 40, transform: 'scale(2)', originX: 0.2, transformOrigin: '10px 10px' }
+		);
+		veSvg.mount(svg);
+
+		rootTransform.set('');
+		originX.set(0.25);
+		transformOrigin.set('10px 10px');
+		veSvg.render();
+		expect(svg.style.transform).toBe('translateX(40px)');
+		expect(svg.style.transformOrigin).toBe('25% 50% 0');
+
+		veSvg.removeValue('originX');
+		transformOrigin.set('10px 10px');
+		veSvg.render();
+		expect(svg.style.transformOrigin).toBe('10px 10px');
+		veSvg.unmount();
+	});
 });

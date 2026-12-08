@@ -14,6 +14,7 @@ import {
 	DIRTY_TRANSFORM,
 	DIRTY_TRANSFORM_ORIGIN,
 	formatStyleValue,
+	hasOriginValues,
 	hasTransformValues,
 	isOriginKey,
 } from '../dom/dirty-slots.js';
@@ -78,6 +79,11 @@ export class HTMLVisualElement extends DOMVisualElement<HTMLElement, HTMLRenderS
 		}
 	}
 
+	mount(instance: HTMLElement) {
+		super.mount(instance);
+		this.hasRenderedTransform = hasTransformValues(this.latestValues) || Boolean(this.latestValues.transform);
+	}
+
 	unmount() {
 		this.hasRenderedTransform = false;
 		super.unmount();
@@ -93,24 +99,35 @@ export class HTMLVisualElement extends DOMVisualElement<HTMLElement, HTMLRenderS
 		const { latestValues } = this;
 		const { transformTemplate } = this.props;
 
-		if ((dirtySlots & DIRTY_TRANSFORM) !== 0 && !latestValues.transform) {
-			if (transformTemplate) this.clearTransformCache();
-			const transform = buildTransform(latestValues, this.transformCache, transformTemplate);
-
-			if (transform && transform !== 'none') {
-				element.style.transform = transform;
+		if ((dirtySlots & DIRTY_TRANSFORM) !== 0) {
+			if (latestValues.transform) {
+				element.style.transform = String(latestValues.transform);
 				this.hasRenderedTransform = true;
-			} else if (transformTemplate) {
-				element.style.transform = transform;
-				this.hasRenderedTransform = Boolean(transform);
-			} else if (this.hasRenderedTransform || hasTransformValues(latestValues) || element.style.transform) {
-				element.style.transform = 'none';
-				this.hasRenderedTransform = false;
+			} else {
+				if (transformTemplate) this.clearTransformCache();
+				const transform = buildTransform(latestValues, this.transformCache, transformTemplate);
+
+				if (transform && transform !== 'none') {
+					element.style.transform = transform;
+					this.hasRenderedTransform = true;
+				} else if (transformTemplate) {
+					element.style.transform = transform;
+					this.hasRenderedTransform = Boolean(transform);
+				} else if (this.hasRenderedTransform || hasTransformValues(latestValues)) {
+					element.style.transform = 'none';
+					this.hasRenderedTransform = false;
+				}
 			}
 		}
 
 		if ((dirtySlots & DIRTY_TRANSFORM_ORIGIN) !== 0) {
-			element.style.transformOrigin = buildTransformOrigin(latestValues);
+			if (hasOriginValues(latestValues)) {
+				element.style.transformOrigin = buildTransformOrigin(latestValues);
+			} else if (latestValues.transformOrigin !== undefined) {
+				element.style.transformOrigin = String(formatStyleValue('transformOrigin', latestValues.transformOrigin));
+			} else {
+				element.style.transformOrigin = '';
+			}
 		}
 
 		const style = element.style as unknown as Record<string, string | number>;

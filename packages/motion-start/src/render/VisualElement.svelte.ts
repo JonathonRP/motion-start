@@ -567,9 +567,9 @@ export abstract class VisualElement<
 	}
 
 	protected markDirty(key: string) {
-		if (transformProps.has(key)) {
+		if (key === 'transform' || transformProps.has(key)) {
 			this.dirtySlots |= DIRTY_TRANSFORM;
-		} else if (isOriginKey(key)) {
+		} else if (key === 'transformOrigin' || isOriginKey(key)) {
 			this.dirtySlots |= DIRTY_TRANSFORM_ORIGIN;
 		} else if (isSVGPathKey(key)) {
 			this.dirtySlots |= DIRTY_SVG_PATH;

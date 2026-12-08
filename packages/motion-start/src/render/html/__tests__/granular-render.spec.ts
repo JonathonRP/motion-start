@@ -354,4 +354,44 @@ describe('HTMLVisualElement granular dirty-slot rendering', () => {
 
 		ve.unmount();
 	});
+
+	it('rebuilds generated transform when explicit transform becomes empty and keeps composite origin precedence', () => {
+		const x = motionValue(50);
+		const transform = motionValue('scale(2)');
+		const originX = motionValue(0.2);
+		const transformOrigin = motionValue('10px 10px');
+
+		const { element, rawStyle } = createTrackedElement();
+		const ve = createHTMLVisualElement(
+			{
+				style: { x, transform, originX, transformOrigin } as MotionProps['style'],
+			},
+			{ x: 50, transform: 'scale(2)', originX: 0.2, transformOrigin: '10px 10px' }
+		);
+		ve.mount(element);
+
+		// Clearing explicit transform falls back to generated transform from x=50
+		transform.set('');
+		ve.render();
+		expect(rawStyle.transform).toBe('translateX(50px)');
+
+		// Setting non-empty explicit transform stays authoritative
+		transform.set('rotate(30deg)');
+		ve.render();
+		expect(rawStyle.transform).toBe('rotate(30deg)');
+
+		// Composite originX takes precedence over explicit transformOrigin on the same frame
+		originX.set(0.25);
+		transformOrigin.set('100% 100%');
+		ve.render();
+		expect(rawStyle.transformOrigin).toBe('25% 50% 0');
+
+		// Explicit-only transformOrigin still updates when no origin components exist
+		ve.removeValue('originX');
+		transformOrigin.set('10px 10px');
+		ve.render();
+		expect(rawStyle.transformOrigin).toBe('10px 10px');
+
+		ve.unmount();
+	});
 });

@@ -18,6 +18,7 @@ import {
 	DIRTY_TRANSFORM,
 	DIRTY_TRANSFORM_ORIGIN,
 	formatStyleValue,
+	hasOriginValues,
 	hasTransformValues,
 	isOriginKey,
 	isSVGPathKey,
@@ -105,7 +106,7 @@ export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderStat
 			element.style.transform = transform;
 			this.hasRenderedTransform = Boolean(transform);
 			return Boolean(transform);
-		} else if (this.hasRenderedTransform || hasTransformValues(this.latestValues) || element.style.transform) {
+		} else if (this.hasRenderedTransform || hasTransformValues(this.latestValues)) {
 			element.style.transform = 'none';
 			this.hasRenderedTransform = false;
 			return true;
@@ -153,12 +154,23 @@ export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderStat
 		const { latestValues } = this;
 
 		if (this.isSVGTag) {
-			if ((dirtySlots & DIRTY_TRANSFORM) !== 0 && !latestValues.transform) {
-				this.writeComputedTransform(element);
+			if ((dirtySlots & DIRTY_TRANSFORM) !== 0) {
+				if (latestValues.transform) {
+					element.style.transform = String(latestValues.transform);
+					this.hasRenderedTransform = true;
+				} else {
+					this.writeComputedTransform(element);
+				}
 			}
 
 			if ((dirtySlots & DIRTY_TRANSFORM_ORIGIN) !== 0) {
-				element.style.transformOrigin = buildTransformOrigin(latestValues);
+				if (hasOriginValues(latestValues)) {
+					element.style.transformOrigin = buildTransformOrigin(latestValues);
+				} else if (latestValues.transformOrigin !== undefined) {
+					element.style.transformOrigin = String(formatStyleValue('transformOrigin', latestValues.transformOrigin));
+				} else {
+					element.style.transformOrigin = '';
+				}
 			}
 
 			const style = element.style as unknown as Record<string, string | number>;
@@ -183,7 +195,7 @@ export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderStat
 		let wroteTransform = false;
 
 		if ((dirtySlots & DIRTY_TRANSFORM) !== 0 && this.dimensions) {
-			if (latestValues.transform !== undefined) {
+			if (latestValues.transform) {
 				element.style.transform = String(latestValues.transform);
 				this.hasRenderedTransform = true;
 				wroteTransform = true;
@@ -194,18 +206,7 @@ export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderStat
 
 		for (const key of dirtyKeys) {
 			const value = latestValues[key];
-			if (key === 'transform') {
-				if (this.dimensions) {
-					if (value === undefined) {
-						element.style.transform = '';
-						this.hasRenderedTransform = false;
-					} else {
-						element.style.transform = String(value);
-						this.hasRenderedTransform = true;
-						wroteTransform = true;
-					}
-				}
-			} else if (isCSSVariableName(key)) {
+			if (isCSSVariableName(key)) {
 				if (value === undefined) element.style.removeProperty(key);
 				else element.style.setProperty(key, String(value));
 			} else {
@@ -228,6 +229,8 @@ export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderStat
 				latestValues.originY !== undefined ? latestValues.originY : 0.5
 			);
 			this.hasRenderedTransformOrigin = true;
+		} else if ((dirtySlots & DIRTY_TRANSFORM_ORIGIN) !== 0 && latestValues.transformOrigin !== undefined) {
+			element.style.transformOrigin = String(latestValues.transformOrigin);
 		}
 
 		if ((dirtySlots & DIRTY_SVG_PATH) !== 0) {
@@ -337,6 +340,7 @@ export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderStat
 	mount(instance: SVGElement) {
 		this.isSVGTag = isSVGTag(instance.tagName);
 		super.mount(instance);
+		this.hasRenderedTransform = hasTransformValues(this.latestValues) || Boolean(this.latestValues.transform);
 		if (!this.isSVGTag) {
 			frame.read(this.measureDimensions);
 		}

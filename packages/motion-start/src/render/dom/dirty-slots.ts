@@ -13,6 +13,10 @@ export function isOriginKey(key: string): boolean {
 	return key === 'originX' || key === 'originY' || key === 'originZ';
 }
 
+export function hasOriginValues(latestValues: ResolvedValues): boolean {
+	return latestValues.originX !== undefined || latestValues.originY !== undefined || latestValues.originZ !== undefined;
+}
+
 export function isSVGPathKey(key: string): boolean {
 	return key === 'pathLength' || key === 'pathSpacing' || key === 'pathOffset';
 }
