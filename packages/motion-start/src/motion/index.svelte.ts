@@ -3,16 +3,14 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
-import { watch } from 'runed';
 import type { Component, ComponentProps, Snippet } from 'svelte';
 import { optimizedAppearDataAttribute } from '../animation/optimized-appear/data-id.js';
 import { useLayoutGroupContext } from '../context/LayoutGroupContext.svelte.js';
 import { useLazyContext } from '../context/LazyContext.js';
 import { useMotionConfigContext } from '../context/MotionConfigContext.svelte.js';
 import { useCreateMotionContext } from '../context/MotionContext/create.svelte.js';
-import { setMotionContext, type MotionContext, useMotionContext } from '../context/MotionContext/index.js';
+import { setMotionContext, useMotionContext } from '../context/MotionContext/index.js';
 import type { CreateVisualElement } from '../render/types.js';
-import type { VisualElement } from '../render/VisualElement.svelte.js';
 import { invariant, warning } from '../utils/errors.js';
 import type { Ref } from '../utils/safe-react-types.js';
 import { featureDefinitions } from './features/definitions.js';
@@ -105,29 +103,6 @@ export const createRendererMotionComponent = <Props extends {}, Instance, Render
 
 		const treeVariants = $derived.by(useCreateMotionContext<Instance>(() => motionProps, parentContext));
 
-		/**
-		 * The visual element lives in init-time state rather than on the object
-		 * `treeVariants` derives. Writing it onto the derived's result meant every
-		 * variant change rebuilt that object and dropped the visual element, so any
-		 * read between the rebuild and the reassignment below saw `undefined`.
-		 */
-		let contextVisualElement = $state<VisualElement<Instance> | null>(null);
-
-		const context: MotionContext<Instance> = {
-			get initial() {
-				return treeVariants.initial;
-			},
-			get animate() {
-				return treeVariants.animate;
-			},
-			get visualElement() {
-				return contextVisualElement;
-			},
-			set visualElement(value) {
-				contextVisualElement = value ?? null;
-			},
-		};
-
 		// Call useVisualState once — mirrors React's useConstant pattern.
 		// visualState.latestValues is taken by reference by VisualElement and mutated
 		// in-place during animation. Re-calling on every props change creates a new
@@ -162,21 +137,31 @@ export const createRendererMotionComponent = <Props extends {}, Instance, Render
 				return visualElement;
 			},
 			get initial() {
-				return context.initial;
+				return treeVariants.initial;
 			},
 			get animate() {
-				return context.animate;
+				return treeVariants.animate;
 			},
 		});
 
-		// Keep context in sync with the current visual element before commit.
-		watch.pre([() => visualElement], () => {
-			context.visualElement = visualElement;
+		const measureProps = $derived.by(() => ({
+			...configAndProps,
+			visualElement: visualElement ?? undefined,
+		}));
+
+		// Mount MeasureLayoutRenderer before useRender so its pre-commit
+		// snapshot (`watch.pre`) runs before child `{#if}` / `{#each}` template
+		// effects inside `useRender` mutate the DOM.
+		MeasureLayoutRenderer(anchor, {
+			get MeasureLayout() {
+				return MeasureLayout;
+			},
+			get measureProps() {
+				return measureProps;
+			},
 		});
 
-		let rendererInstance: Record<string, any> | null = null;
-
-		rendererInstance = useRender(anchor, {
+		const rendererInstance = useRender(anchor, {
 			get Component() {
 				return Component;
 			},
@@ -184,7 +169,7 @@ export const createRendererMotionComponent = <Props extends {}, Instance, Render
 				return motionProps;
 			},
 			get ref() {
-				return useMotionRef<Instance, RenderState>(visualState, context.visualElement, motionProps.ref);
+				return useMotionRef<Instance, RenderState>(visualState, visualElement, motionProps.ref);
 			},
 			get visualState() {
 				return visualState;
@@ -193,23 +178,7 @@ export const createRendererMotionComponent = <Props extends {}, Instance, Render
 				return isStatic;
 			},
 			get visualElement() {
-				return context.visualElement ?? undefined;
-			},
-		});
-
-		const measureProps = $derived.by(() => ({
-			...configAndProps,
-			visualElement: context.visualElement ?? undefined,
-		}));
-
-		// Let Svelte own the dynamic component branch so its lifecycle is torn
-		// down when layout/drag features disappear and recreated on replacement.
-		MeasureLayoutRenderer(anchor, {
-			get MeasureLayout() {
-				return MeasureLayout;
-			},
-			get measureProps() {
-				return measureProps;
+				return visualElement ?? undefined;
 			},
 		});
 

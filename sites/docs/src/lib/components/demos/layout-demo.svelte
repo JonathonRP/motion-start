@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { motion } from "motion-start";
-	import { Button } from "@svecodocs/kit";
+import { motion } from 'motion-start';
+import { Button } from '@svecodocs/kit';
 
-	let expanded = $state(false);
+let expanded = $state(false);
 </script>
 
 <div class="flex flex-col items-start gap-4">
@@ -12,13 +12,14 @@
 
 	<motion.div
 		layout
-		class="flex items-center gap-3 rounded-2xl border border-border bg-background-alt p-3"
-		style={{ width: expanded ? "100%" : "128px" }}
+		class="flex items-center gap-3 border border-border bg-background-alt p-3"
+		style={{ borderRadius: "16px", width: expanded ? "100%" : "128px" }}
 		transition={{ type: "spring", stiffness: 260, damping: 28 }}
 	>
 		<motion.div layout class="size-12 shrink-0 rounded-xl bg-brand"></motion.div>
 		{#if expanded}
 			<motion.p
+				layout="position"
 				class="text-sm text-foreground-alt"
 				initial={{ opacity: 0 }}
 				animate={{ opacity: 1 }}

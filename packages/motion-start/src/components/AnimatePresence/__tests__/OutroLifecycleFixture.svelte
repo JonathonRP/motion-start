@@ -4,10 +4,12 @@ import AnimatePresence from '../AnimatePresence.svelte';
 
 let exitVisible = $state(true);
 let layoutVisible = $state(true);
+let popExpanded = $state(false);
 </script>
 
 <button id="remove-exit" onclick={() => (exitVisible = false)}>remove exit</button>
 <button id="remove-layout" onclick={() => (layoutVisible = false)}>remove layout</button>
+<button id="toggle-pop-expand" onclick={() => (popExpanded = !popExpanded)}>toggle pop expand</button>
 
 <AnimatePresence>
 	{#if exitVisible}
@@ -32,4 +34,23 @@ let layoutVisible = $state(true);
 			style={{ width: '100px' }}
 		/>
 	{/if}
+</AnimatePresence>
+
+<AnimatePresence mode="popLayout">
+	<motion.div
+		id="pop-layout-container"
+		layout
+		style={{ width: popExpanded ? '600px' : '128px' }}
+	>
+		{#if popExpanded}
+			<motion.p
+				id="pop-non-exiting-child"
+				initial={{ opacity: 0 }}
+				animate={{ opacity: 1 }}
+				transition={{ duration: 0.5 }}
+			>
+				Animated copy without an exit prop.
+			</motion.p>
+		{/if}
+	</motion.div>
 </AnimatePresence>

@@ -96,4 +96,28 @@ describe('AnimatePresence Svelte outro lifecycle', () => {
 		expect(target.isConnected).toBe(true);
 		await waitFor(() => !target.isConnected);
 	});
+
+	it('detaches a non-exiting child immediately mid-enter inside an ancestor popLayout AnimatePresence', async () => {
+		instance = mount(OutroLifecycleFixture, { target: document.body });
+		flushSync();
+		await nextFrame();
+
+		const stylesBefore = document.querySelectorAll('style[data-motion-pop-style]').length;
+
+		// Expand so <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}> mounts and starts animating in.
+		click('#toggle-pop-expand');
+		await nextFrame();
+
+		const copy = document.querySelector('#pop-non-exiting-child') as HTMLElement;
+		expect(copy).not.toBeNull();
+		expect(visualElementStore.get(copy)?.values.get('opacity')?.animation).toBeDefined();
+
+		// Collapse mid-enter: the non-exiting <motion.p> must detach immediately without
+		// retaining or injecting a popLayout stylesheet.
+		click('#toggle-pop-expand');
+
+		expect(copy.isConnected).toBe(false);
+		expect(copy.dataset.motionPopId).toBeUndefined();
+		expect(document.querySelectorAll('style[data-motion-pop-style]')).toHaveLength(stylesBefore);
+	});
 });
