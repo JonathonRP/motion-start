@@ -3,7 +3,7 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
-import { frame, cancelFrame } from '../frameloop/index.js';
+import { cancelFrame, frame } from '../frameloop/index.js';
 import { time } from '../frameloop/sync-time.js';
 import type { FrameData } from '../frameloop/types.js';
 import { secondsToMilliseconds } from './time-conversion.js';
@@ -25,7 +25,7 @@ export function delay(callback: DelayedFunction, timeout: number) {
 		}
 	};
 
-	frame.read(checkElapsed, true);
+	frame.setup(checkElapsed, true);
 
 	return () => cancelFrame(checkElapsed);
 }

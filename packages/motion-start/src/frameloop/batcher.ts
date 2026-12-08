@@ -1,15 +1,7 @@
 import { MotionGlobalConfig } from '../utils/GlobalConfig.js';
+import { stepsOrder } from './order.js';
 import { createRenderStep } from './render-step.js';
-import type { Batcher, Process, StepId, Steps, FrameData } from './types.js';
-
-export const stepsOrder: StepId[] = [
-	'read', // Read
-	'resolveKeyframes', // Write/Read/Write/Read
-	'update', // Compute
-	'preRender', // Compute
-	'render', // Write
-	'postRender', // Compute
-];
+import type { Batcher, FrameData, Process, Steps } from './types.js';
 
 const maxElapsed = 40;
 
@@ -30,7 +22,7 @@ export function createRenderBatcher(scheduleNextBatch: (callback: Function) => v
 		return acc;
 	}, {} as Steps);
 
-	const { read, resolveKeyframes, update, preRender, render, postRender } = steps;
+	const { setup, read, resolveKeyframes, update, preRender, render, postRender } = steps;
 
 	const processBatch = () => {
 		const timestamp = MotionGlobalConfig.useManualTiming ? state.timestamp : performance.now();
@@ -42,6 +34,7 @@ export function createRenderBatcher(scheduleNextBatch: (callback: Function) => v
 		state.isProcessing = true;
 
 		// Unrolled render loop for better per-frame performance
+		setup.process(state);
 		read.process(state);
 		resolveKeyframes.process(state);
 		update.process(state);
