@@ -153,6 +153,7 @@ describe('node', () => {
 				getDefaultTransition: () => undefined,
 				getProps: () => ({}),
 				scheduleRender: vi.fn(),
+				scheduleFullRender: vi.fn(),
 				shouldReduceMotion: false,
 				latestValues: {},
 			};

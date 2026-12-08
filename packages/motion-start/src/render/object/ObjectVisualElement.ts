@@ -33,20 +33,26 @@ export class ObjectVisualElement extends VisualElement<Object, ObjectRenderState
 		return undefined;
 	}
 
-	removeValueFromRenderState(key: string, renderState: ObjectRenderState): void {
-		delete renderState.output[key];
-	}
-
 	measureInstanceViewportBox() {
 		return createBox();
 	}
 
-	build(renderState: ObjectRenderState, latestValues: ResolvedValues) {
-		Object.assign(renderState.output, latestValues);
+	protected override markDirty(key: string) {
+		this.dirtyKeys.add(key);
 	}
 
-	renderInstance(instance: Object, { output }: ObjectRenderState) {
-		Object.assign(instance, output);
+	renderDirty(instance: Object, _dirtySlots: number, dirtyKeys: ReadonlySet<string>) {
+		const target = instance as Record<string, string | number>;
+		for (const key of dirtyKeys) {
+			const value = this.latestValues[key];
+			if (value !== undefined) {
+				target[key] = value;
+			}
+		}
+	}
+
+	renderFull(instance: Object) {
+		Object.assign(instance, this.latestValues);
 	}
 
 	sortInstanceNodePosition() {

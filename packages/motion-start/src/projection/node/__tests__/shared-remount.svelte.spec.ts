@@ -19,6 +19,7 @@ function createInstance(id: string, min: number, max: number) {
 		notify: vi.fn(),
 		render: vi.fn(),
 		scheduleRender: vi.fn(),
+		scheduleFullRender: vi.fn(),
 		setStaticValue: vi.fn(),
 		getProps: () => ({}),
 		getDefaultTransition: () => undefined,

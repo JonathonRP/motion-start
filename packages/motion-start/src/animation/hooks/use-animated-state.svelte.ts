@@ -18,9 +18,6 @@ const createObject = () => ({});
 
 class StateVisualElement extends VisualElement<ResolvedValues, Record<string, never>, AnimatedStateOptions> {
 	type = 'state';
-	build() {
-		// State visual elements have no render target.
-	}
 	measureInstanceViewportBox = createBox;
 	resetTransform() {
 		// State visual elements have no transform to reset.
@@ -28,10 +25,10 @@ class StateVisualElement extends VisualElement<ResolvedValues, Record<string, ne
 	restoreTransform() {
 		// State visual elements have no transform to restore.
 	}
-	removeValueFromRenderState() {
-		// State visual elements don't maintain a render state.
+	renderDirty() {
+		// State visual elements publish updates through onUpdate.
 	}
-	renderInstance() {
+	renderFull() {
 		// State visual elements publish updates through onUpdate.
 	}
 	scrapeMotionValuesFromProps() {

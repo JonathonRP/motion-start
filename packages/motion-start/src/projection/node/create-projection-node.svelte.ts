@@ -1375,7 +1375,7 @@ export function createProjectionNode<I = unknown>({
 		}
 
 		scheduleRender(notifyAll = true) {
-			this.options.visualElement?.scheduleRender();
+			this.options.visualElement?.scheduleFullRender();
 			if (notifyAll) {
 				const stack = this.getStack();
 				stack && stack.scheduleRender();

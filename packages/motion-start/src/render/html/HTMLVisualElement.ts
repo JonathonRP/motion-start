@@ -5,11 +5,18 @@ Copyright (c) 2018 Framer B.V.
 
 import type { HTMLRenderState } from './types.js';
 import type { DOMVisualElementOptions } from '../dom/types.js';
-import { buildHTMLStyles } from './utils/build-styles.js';
 import { isCSSVariableName } from '../dom/utils/is-css-variable.js';
 import { transformProps } from './utils/transform.js';
 import { scrapeMotionValuesFromProps } from './utils/scrape-motion-values.svelte.js';
-import { renderHTML } from './utils/render.js';
+import { buildTransform } from './utils/build-transform.js';
+import {
+	buildTransformOrigin,
+	DIRTY_TRANSFORM,
+	DIRTY_TRANSFORM_ORIGIN,
+	formatStyleValue,
+	hasTransformValues,
+	isOriginKey,
+} from '../dom/dirty-slots.js';
 import { getDefaultValueType } from '../dom/value-types/defaults.js';
 import { measureViewportBox } from '../../projection/utils/measure.js';
 import type { MotionProps } from '../../motion/types.js';
@@ -26,6 +33,9 @@ export function getComputedStyle(element: HTMLElement) {
 
 export class HTMLVisualElement extends DOMVisualElement<HTMLElement, HTMLRenderState, DOMVisualElementOptions> {
 	type = 'html';
+
+	private hasRenderedTransform = false;
+	private transformCache: ResolvedValues = {};
 
 	readValueFromInstance(instance: HTMLElement, key: string): string | number | null | undefined {
 		if (transformProps.has(key)) {
@@ -49,10 +59,6 @@ export class HTMLVisualElement extends DOMVisualElement<HTMLElement, HTMLRenderS
 		return measureViewportBox(instance, transformPagePoint);
 	}
 
-	build(renderState: HTMLRenderState, latestValues: ResolvedValues, props: MotionProps) {
-		buildHTMLStyles(renderState, latestValues, props.transformTemplate);
-	}
-
 	scrapeMotionValuesFromProps(props: MotionProps, prevProps: MotionProps, visualElement: VisualElement<HTMLElement>) {
 		return scrapeMotionValuesFromProps(props, prevProps, visualElement);
 	}
@@ -72,5 +78,99 @@ export class HTMLVisualElement extends DOMVisualElement<HTMLElement, HTMLRenderS
 		}
 	}
 
-	renderInstance = renderHTML;
+	unmount() {
+		this.hasRenderedTransform = false;
+		super.unmount();
+	}
+
+	private clearTransformCache() {
+		for (const k in this.transformCache) {
+			delete this.transformCache[k];
+		}
+	}
+
+	renderDirty(element: HTMLElement, dirtySlots: number, dirtyKeys: ReadonlySet<string>) {
+		const { latestValues } = this;
+		const { transformTemplate } = this.props;
+
+		if ((dirtySlots & DIRTY_TRANSFORM) !== 0 && !latestValues.transform) {
+			if (transformTemplate) this.clearTransformCache();
+			const transform = buildTransform(latestValues, this.transformCache, transformTemplate);
+
+			if (transform && transform !== 'none') {
+				element.style.transform = transform;
+				this.hasRenderedTransform = true;
+			} else if (transformTemplate) {
+				element.style.transform = transform;
+				this.hasRenderedTransform = Boolean(transform);
+			} else if (this.hasRenderedTransform || hasTransformValues(latestValues) || element.style.transform) {
+				element.style.transform = 'none';
+				this.hasRenderedTransform = false;
+			}
+		}
+
+		if ((dirtySlots & DIRTY_TRANSFORM_ORIGIN) !== 0) {
+			element.style.transformOrigin = buildTransformOrigin(latestValues);
+		}
+
+		const style = element.style as unknown as Record<string, string | number>;
+		for (const key of dirtyKeys) {
+			const value = latestValues[key];
+			if (isCSSVariableName(key)) {
+				if (value === undefined) {
+					element.style.removeProperty(key);
+				} else {
+					element.style.setProperty(key, String(value));
+				}
+			} else if (value === undefined) {
+				style[key] = '';
+			} else {
+				style[key] = formatStyleValue(key, value);
+			}
+		}
+	}
+
+	renderFull(element: HTMLElement) {
+		const { latestValues } = this;
+		const { transformTemplate } = this.props;
+		const style = element.style as unknown as Record<string, string | number>;
+		let hasTransform = false;
+		let hasTransformOrigin = false;
+
+		for (const key in latestValues) {
+			const value = latestValues[key];
+			if (value === undefined) continue;
+
+			if (transformProps.has(key)) {
+				hasTransform = true;
+			} else if (isCSSVariableName(key)) {
+				element.style.setProperty(key, String(value));
+			} else if (isOriginKey(key)) {
+				hasTransformOrigin = true;
+			} else {
+				style[key] = formatStyleValue(key, value);
+			}
+		}
+
+		if (!latestValues.transform) {
+			if (hasTransform || transformTemplate) {
+				if (transformTemplate) this.clearTransformCache();
+				const transform = buildTransform(latestValues, this.transformCache, transformTemplate);
+				element.style.transform = transform;
+				this.hasRenderedTransform = Boolean(transform) && transform !== 'none';
+			} else if (this.hasRenderedTransform) {
+				element.style.transform = 'none';
+				this.hasRenderedTransform = false;
+			}
+		}
+
+		if (hasTransformOrigin) {
+			element.style.transformOrigin = buildTransformOrigin(latestValues);
+		}
+
+		const projectionStyles = this.projection?.getProjectionStyles(this.props.style);
+		if (projectionStyles) {
+			Object.assign(element.style, projectionStyles);
+		}
+	}
 }
