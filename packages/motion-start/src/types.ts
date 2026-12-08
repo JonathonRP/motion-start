@@ -19,7 +19,7 @@ export type ResolvedKeyframesTarget = GenericKeyframesTarget<number> | GenericKe
 /**
  * @public
  */
-export type KeyframesTarget = ResolvedKeyframesTarget | GenericKeyframesTarget<CustomValueType>;
+export type KeyframesTarget = ResolvedKeyframesTarget;
 
 /**
  * @public
@@ -28,7 +28,7 @@ export type ResolvedSingleTarget = string | number;
 /**
  * @public
  */
-export type SingleTarget = ResolvedSingleTarget | CustomValueType;
+export type SingleTarget = ResolvedSingleTarget;
 /**
  * @public
  */
@@ -996,12 +996,7 @@ type TargetProperties = CSSPropertiesWithoutTransitionOrSingleTransforms &
 /**
  * @public
  */
-export type MakeCustomValueType<T> = { [K in keyof T]: T[K] | CustomValueType };
-
-/**
- * @public
- */
-export type Target = MakeCustomValueType<TargetProperties>;
+export type Target = TargetProperties;
 
 /**
  * @public
@@ -1053,11 +1048,3 @@ export type Variant = TargetAndTransition | TargetResolver;
 export type Variants = {
 	[key: string]: Variant;
 };
-
-/**
- * @public
- */
-export interface CustomValueType {
-	mix: (from: any, to: any) => (p: number) => number | string;
-	toValue: () => number | string;
-}

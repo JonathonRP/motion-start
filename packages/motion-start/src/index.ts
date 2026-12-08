@@ -148,7 +148,6 @@ export type { SVGAttributesAsMotionValues, SVGMotionProps } from './render/svg/t
 export type { AnimationLifecycles, CreateVisualElement } from './render/types.js';
 export { FlatTree } from './render/utils/flat-tree.js';
 export type {
-	CustomValueType,
 	Inertia,
 	Keyframes,
 	KeyframesTarget,

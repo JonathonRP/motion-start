@@ -31,7 +31,8 @@ describe('resolveMotionValue', () => {
 		motionValue = new MotionValue(value);
 		expect(resolveMotionValue(motionValue)).toBe(value);
 	});
-	it('should should unwrap a custom value', () => {
-		expect(resolveMotionValue(new Test())).toEqual(5);
+	it('should leave objects with mix and toValue alone', () => {
+		const value = new Test();
+		expect(resolveMotionValue(value as any)).toBe(value);
 	});
 });
