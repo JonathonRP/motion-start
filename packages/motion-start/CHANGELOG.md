@@ -1,5 +1,121 @@
 # motion-start
 
+## 0.2.0-next.7
+
+### Patch Changes
+
+- 124ba97: Widen the `svelte` peer dependency from exact `5.56.8` to `^5.56.8` and defer zero-duration `motionExitOutro` completion to a microtask for Svelte 5.60+ compatibility (preventing `state_unsafe_mutation` and premature `onExitComplete` when exiting subtrees mix zero- and non-zero-duration outros).
+- 6d1780b: Do not retain or `popLayout`-pin exiting `layout`-only elements (without `layoutId` or `exit`) inside an ancestor `AnimatePresence`.
+- 9f1547d: Fix pre-commit layout snapshot order and non-exiting outro retention inside `AnimatePresence`.
+
+  - Mount `MeasureLayoutRenderer` before `useRender` and pass `visualElement` directly instead of syncing it through an initially `null` state wrapper, so `projection.willUpdate()` snapshots a layout container before conditional children (`{#if}` / `{#each}`) mutate the DOM.
+  - Exclude pre-existing non-exit animations (such as in-flight `animate` enter animations) when computing outro retention duration, and skip `popLayout` stylesheet injection when an exiting element has zero outro duration.
+
+- dc6708d: Fix finished promises being recreated the instant an animation completes, which made anything awaiting or chaining a controls object after completion hang forever. The finished promise is now only recreated when a finished animation is replayed, animations expose a `finished` getter that is read fresh on every `then()`, and `GroupPlaybackControls` awaits its members' own `finished` promises (falling back to the member itself for controls that don't expose one) instead of consuming them as one-shot thenables. Empty groups still resolve immediately.
+- bd5bfaa: Backport seven behavioural bug fixes from upstream Motion (this port is based on
+  framer-motion 11.11.11).
+
+  - **Reduced motion now blocks positional values, not just transforms** (upstream
+    11.16.6). `shouldReduceMotion` was gated on `transformProps`, so `height`, `width`,
+    `top`, `left` and friends still animated for users who asked for reduced motion. The
+    gate now uses `positionalKeys`.
+  - **`width`/`height` unit conversion respects `box-sizing: border-box`** (upstream
+    12.36.0). Padding was always subtracted from the measured box, which made
+    `width`/`height: auto` animations start and end at the wrong size on border-box
+    elements.
+  - **`calc()` divisors are no longer zeroed when building an animatable `none`**
+    (upstream 12.35.2). `complex.getAnimatableNone('calc(var(--gap) / 5)')` zeroed every
+    number it found, producing `calc(var(--gap) / 0)` and therefore `NaN`. Numbers directly
+    following a `/` are now preserved.
+  - **`anticipate` easing is clamped at `p >= 1`** (upstream 12.36.0). It previously
+    overshot past `1` for progress values at or beyond the end of the animation.
+  - **WAAPI `linear()` easing points are rounded to four decimal places** (upstream
+    12.17.0). Unrounded floats produced needlessly long easing strings with spurious
+    precision.
+  - **Elements with a `transformTemplate` no longer take the WAAPI path** (upstream
+    11.18.2). `AcceleratedAnimation.supports()` did not check for `transformTemplate`, so a
+    hardware-accelerated animation would drop the user's custom transform ordering for its
+    duration.
+  - **Time-defined springs ignore inherited velocity** (upstream 12.34.3). Velocity carried
+    over from an interrupted animation leaked into `findSpring()`, producing wildly
+    different spring parameters and massive oscillation on small-range `duration`/`bounce`
+    springs.
+
+- 27ff0ef: Fix animation replay and playback speed correctness.
+
+  - A finished `MainThreadAnimation` can be replayed again: `play()` now rebases `startTime` on the current time before falling back to the animation's creation time, which previously made a replayed animation finish instantly.
+  - `speed = -1` now plays a finished animation backwards. `play()` offsets `startTime` by the animation's duration when replaying in reverse, and changing `speed` brings the current time up to date before rebasing.
+  - Animations that finish while reversed or at a non-default speed now commit the correct terminal keyframe. `getFinalKeyframe` accepts the playback speed and returns the first keyframe when the speed is negative, and both the WAAPI (`AcceleratedAnimation`) and mini (`NativeAnimation`) paths pass it through.
+
+- 3b22142: Harden `LayoutGroup` id resolution for `motion` components.
+
+  - `motion` components now resolve their enclosing `LayoutGroup` id once, during component
+    initialisation, instead of re-entering `getContext` from inside the `$derived` that builds
+    their props. `getContext` is an initialisation-only API, so keeping it out of a value that
+    recomputes on every props change removes the risk of the `LayoutGroup` prefix silently
+    disappearing from `layoutId` and breaking shared-layout animations.
+  - `useLayoutGroupContext` no longer wraps its context read in a blanket `try`/`catch`. A
+    missing `LayoutGroup` provider is an expected `null` and is now detected with `hasContext`;
+    every other failure, including calling it outside component initialisation, throws
+    instead of quietly degrading.
+  - Removed the unused, never-imported `createLayoutGroupContext` rune store and its
+    `LayoutGroupContextType` interface.
+  - Internal: `useLayoutId(props)` is replaced by the pure helper
+    `getLayoutId(props, layoutGroupId)`.
+
+- a21bd6e: Fix two reactivity misuses in the motion component body.
+
+  - The merged config/props object was built with `$state` inside a `$derived`. The derived
+    already recomputes on dependency changes, so the inner `$state` added no reactivity — it
+    only allocated a fresh deep proxy over the whole props graph (`style`, `variants`,
+    `animate`, ...) on every recomputation. That churned the identity of structures
+    `VisualElement` holds by reference and made user objects reactive that never asked to be.
+    It is now a plain object.
+  - The visual element was assigned onto the object a `$derived` owns. Any variant or tracked
+    prop change rebuilt that object, so `context.visualElement` momentarily read as
+    `undefined` — dropping the element's listeners and measure props for that window. It now
+    lives in init-time state that the context reads through a getter.
+
+- 4892543: Reduce the published package install size by excluding test fixtures and unusable declaration maps.
+- 6bb6bcc: Export the `HTMLMotionProps` type from the package root.
+
+  `HTMLMotionProps<Tag>` is the props type behind every `motion.*` HTML component and is part of
+  framer-motion's public API, but it was declared in `render/html/types.ts` without being re-exported
+  from any entry point. Consumers writing wrapper components around `motion.div`, `motion.button` and
+  friends had no way to name the props they were forwarding.
+
+  The root entry now re-exports it alongside `ForwardRefComponent`, matching upstream. A type-level
+  test imports it from the public entry the way a consumer would, so the export cannot silently
+  regress.
+
+- 97b50b9: Fix three independent correctness bugs ported from framer-motion v11.11.11.
+
+  - `useSpring` dropped upstream's sub-frame sampling. When a spring was retargeted before its
+    previous animation had rendered a frame, the replacement animation started from the stale
+    position instead of the interpolated one. The previous animation is now sampled with
+    `frameData.delta` before being replaced, matching upstream.
+  - Reading `MotionValue.current` reactively registered a real `change` listener, and the number
+    of `change` listeners is what decides whether an animation is auto-stopped once the last
+    consumer goes away. Destroying the last component that reactively read a standalone
+    `MotionValue` therefore cancelled an in-flight animation. Svelte's signal subscriber is now
+    tracked separately from user `on('change')` subscribers, so it no longer participates in that
+    refcount. Reactive behaviour of `.current` is unchanged.
+  - `PresenceChild` wrapped its registered-children `Map` in `$state`, which is a no-op - Svelte 5
+    only proxies plain objects and arrays. The wrapper has been dropped since the map's contents
+    are only read imperatively and were never meant to drive reactivity.
+
+- a7aacc0: Fix WAAPI animations of multi-word CSS properties snapping back when they finish.
+
+  `setStyle` committed the final keyframe with `element.style.setProperty(name, value)`. CSSOM
+  lowercases the property name it is given but does not convert camelCase to kebab-case, so
+  `setProperty("clipPath", ...)` became `"clippath"` and was silently discarded. Every
+  `acceleratedValues` entry with more than one word - `clipPath`, `backgroundColor`, `borderRadius`
+  and friends - therefore lost its end state the moment the animation was cancelled, producing the
+  flash the commit is there to prevent. Only `opacity` and other single-word properties worked.
+
+  The final keyframe is now assigned through the camelCase indexer, matching upstream, while CSS
+  custom properties keep going through `setProperty`.
+
 ## 0.2.0-next.6
 
 ### Patch Changes
