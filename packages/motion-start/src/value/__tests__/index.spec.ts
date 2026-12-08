@@ -4,12 +4,14 @@
  * Copyright (c) 2018 Framer B.V.
  */
 
+import { flushSync, mount, unmount } from 'svelte';
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { motionValue } from '../';
 import { animate } from '../../animation/animate/index.js';
 import { frame, frameData } from '../../frameloop/index.js';
 import { time } from '../../frameloop/sync-time.js';
 import { MotionGlobalConfig } from '../../utils/GlobalConfig.js';
+import MotionValueReactiveReadsFixture from './MotionValueReactiveReadsFixture.svelte';
 
 describe('motionValue', () => {
 	test('change event is type-inferred', () => {
@@ -18,28 +20,50 @@ describe('motionValue', () => {
 		value.on('change', (latest) => latest / 2);
 	});
 
-	test('change event fires when value changes', () => {
+	test('change event fires when value changes and not on equal value re-set', () => {
 		const value = motionValue(0);
 		const callback = vi.fn();
 
 		value.on('change', callback);
 
 		expect(callback).not.toBeCalled();
+		value.set(0);
+		expect(callback).not.toBeCalled();
 		value.set(1);
 		expect(callback).toBeCalledTimes(1);
+		expect(callback.mock.calls[0][0]).toBe(1);
 		value.set(1);
 		expect(callback).toBeCalledTimes(1);
 	});
 
-	test('renderRequest event fires', () => {
+	test('reactive current getter updates when value changes and ignores equal value re-set', async () => {
 		const value = motionValue(0);
-		const callback = vi.fn();
+		const oncurrent = vi.fn();
+		const onget = vi.fn();
 
-		value.on('renderRequest', callback);
+		const component = mount(MotionValueReactiveReadsFixture, {
+			target: document.body,
+			props: { value, oncurrent, onget },
+		});
 
-		expect(callback).not.toBeCalled();
-		value.set(1);
-		expect(callback).toBeCalledTimes(1);
+		try {
+			flushSync();
+			expect(oncurrent).toHaveBeenCalledTimes(1);
+			expect(oncurrent).toHaveBeenLastCalledWith(0);
+
+			value.set(0);
+			flushSync();
+			expect(oncurrent).toHaveBeenCalledTimes(1);
+
+			value.set(42);
+			flushSync();
+			expect(oncurrent).toHaveBeenCalledTimes(2);
+			expect(oncurrent).toHaveBeenLastCalledWith(42);
+			expect(value.current).toBe(42);
+		} finally {
+			await unmount(component);
+			document.body.innerHTML = '';
+		}
 	});
 
 	test('animationStart event fires', () => {
