@@ -28,6 +28,7 @@ export interface MotionValueEventCallbacks<V> {
 	animationComplete: () => void;
 	animationCancel: () => void;
 	change: (latestValue: V) => void;
+	destroy: () => void;
 }
 
 /**
@@ -507,6 +508,7 @@ export class MotionValue<V = any> {
 	 * @public
 	 */
 	destroy() {
+		this.events.destroy?.notify();
 		this.clearListeners();
 		this.stop();
 
