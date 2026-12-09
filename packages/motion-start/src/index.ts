@@ -33,6 +33,8 @@ export { useViewportScroll } from './value/scroll/use-viewport-scroll.js';
 export { useMotionTemplate } from './value/use-motion-template.js';
 export { useMotionValue } from './value/use-motion-value.svelte.js';
 export { useScroll, type UseScrollOptions } from './value/use-scroll.svelte.js';
+export { attachFollow, followValue } from './value/follow-value.js';
+export { attachSpring, springValue } from './value/spring-value.js';
 export { useSpring } from './value/use-spring.js';
 export { useTime } from './value/use-time.js';
 export { useTransform } from './value/use-transform.js';
