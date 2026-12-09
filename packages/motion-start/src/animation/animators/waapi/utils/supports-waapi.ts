@@ -81,6 +81,14 @@ export function supportsBrowserAnimation<T extends string | number>(
 		return false;
 	}
 
+	/**
+	 * Keep SVG transform animations on JS so SVGVisualElement computes and
+	 * writes the centred SVG transform-origin while animating.
+	 */
+	if (isSVGElementInstance && name === 'transform') {
+		return false;
+	}
+
 	return (
 		supportsWaapi() &&
 		/**

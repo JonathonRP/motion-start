@@ -12,13 +12,28 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 // only resolved while the docs had their own non-hoisted install, and which
 // disappeared entirely in @svecodocs/kit 0.5.x.
 function cleanMarkdown(raw) {
-	return removeMd(raw, {
+	// Protect fenced code blocks from remove-markdown's link parser, which
+	// otherwise mistakes bracketed expressions like `lists[column]` followed
+	// later by `(/docs/...)` for a single Markdown link spanning the fence.
+	const codeBlocks = [];
+	const withPlaceholders = raw.replace(/```[^\n]*\r?\n[\s\S]*?```/g, (block) => {
+		const index = codeBlocks.length;
+		const stripped = block.replace(/^```[^\n]*\r?\n?/, '').replace(/```$/, '');
+		codeBlocks.push(stripped);
+		return `@@CODEBLOCK_${index}@@`;
+	});
+
+	let cleaned = removeMd(withPlaceholders, {
 		replaceLinksWithURL: true,
 		gfm: true,
 		useImgAltText: true,
-	})
-		.replaceAll('\n', ' ')
-		.replaceAll('\t', ' ');
+	});
+
+	for (let i = 0; i < codeBlocks.length; i++) {
+		cleaned = cleaned.replace(`@@CODEBLOCK_${i}@@`, codeBlocks[i]);
+	}
+
+	return cleaned.replaceAll('\n', ' ').replaceAll('\t', ' ');
 }
 
 export function buildDocsSearchIndex() {

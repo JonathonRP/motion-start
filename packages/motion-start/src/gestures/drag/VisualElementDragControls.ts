@@ -211,7 +211,7 @@ export class VisualElementDragControls {
 			eachAxis((axis) => this.getAnimationState(axis) === 'paused' && this.getAxisMotionValue(axis).animation?.play());
 
 		const { dragSnapToOrigin } = this.getProps();
-		this.panSession = new PanSession(
+		const panSession = new PanSession(
 			originEvent,
 			{
 				onSessionStart,
@@ -224,9 +224,13 @@ export class VisualElementDragControls {
 				transformPagePoint: this.visualElement.getTransformPagePoint(),
 				dragSnapToOrigin,
 				contextWindow: getContextWindow(this.visualElement),
-				immediate,
+				distanceThreshold: immediate ? 0 : undefined,
 			}
 		);
+		this.panSession = panSession;
+		if (immediate) {
+			panSession.startImmediate(originEvent);
+		}
 	}
 
 	stop(event?: PointerEvent, info?: PanInfo) {

@@ -214,9 +214,21 @@ export class PanSession {
 		);
 
 		if (immediate) {
-			this.handlePointerMove(event, info);
-			this.updatePoint();
+			this.startImmediate(event, info);
 		}
+	}
+
+	/**
+	 * Immediately begin panning from `event`, without waiting for pointer
+	 * movement past `distanceThreshold`. Callers that need to assign the
+	 * session reference before `onStart`/`onMove` fire can construct with
+	 * `distanceThreshold: 0` and invoke `startImmediate(event)` afterwards.
+	 */
+	startImmediate(event: PointerEvent, info: EventInfo = extractEventInfo(event)) {
+		if (!this.history) return;
+		this.distanceThreshold = 0;
+		this.handlePointerMove(event, info);
+		this.updatePoint();
 	}
 
 	private updatePoint = () => {

@@ -9,14 +9,20 @@ const demoPath = 'sites/docs/src/lib/components/demos/kanban-demo.svelte';
  *    elements (no `as` overrides).
  */
 describe('Docs kanban demo architecture contract', () => {
-	it('wraps per-column Reorder.Group lists in Reorder.Board', () => {
+	it('wraps every column Reorder.Group inside Reorder.Board', () => {
 		cy.readFile(demoPath).then((source: string) => {
-			expect(source).to.match(/<Reorder\.Board\b[\s\S]*<Reorder\.Group\b[\s\S]*<\/Reorder\.Board>/);
+			const boardMatch = source.match(/<Reorder\.Board\b[^>]*>([\s\S]*?)<\/Reorder\.Board>/);
+			expect(boardMatch, 'expected a <Reorder.Board>...</Reorder.Board> wrapper').to.not.equal(null);
 
-			const groupOpenTags = source.match(/<Reorder\.Group\b[\s\S]*?>/g) ?? [];
-			expect(groupOpenTags.length, 'expected at least one Reorder.Group').to.be.at.least(1);
+			const allGroupOpenTags = source.match(/<Reorder\.Group\b[\s\S]*?>/g) ?? [];
+			const boardGroupOpenTags = boardMatch?.[1].match(/<Reorder\.Group\b[\s\S]*?>/g) ?? [];
+			expect(allGroupOpenTags.length, 'expected at least one Reorder.Group').to.be.at.least(1);
+			expect(
+				boardGroupOpenTags.length,
+				'every Reorder.Group must live inside Reorder.Board'
+			).to.equal(allGroupOpenTags.length);
 
-			const valuesExpressions = groupOpenTags.map((tag) => tag.match(/\bvalues=\{([^}]*)\}/)?.[1]?.trim());
+			const valuesExpressions = boardGroupOpenTags.map((tag) => tag.match(/\bvalues=\{([^}]*)\}/)?.[1]?.trim());
 			expect(
 				valuesExpressions.every((expression) => expression === 'columns[column]'),
 				`every Reorder.Group should receive its column array, found:\n${valuesExpressions.join('\n---\n')}`

@@ -1,8 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-	import { LayoutGroup, Reorder } from 'motion-start';
-	import type { PanInfo } from 'motion-start/gestures/pan/PanSession';
+	import { Reorder } from 'motion-start';
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import Box from '../Box.svelte';
@@ -13,13 +12,6 @@
 	type Card = {
 		id: string;
 		title: string;
-		column: ColumnId;
-		order: number;
-	};
-
-	type PreviewState = {
-		col: ColumnId | null;
-		index: number | null;
 	};
 
 	const COL_LABELS: Record<ColumnId, string> = {
@@ -34,20 +26,24 @@
 		done: '#4fca6e',
 	};
 
-	let cards = $state<Card[]>([
-		{ id: 'fix-bifrost-ci-pipeline', title: 'Fix Bifrost CI pipeline', column: 'todo', order: 0 },
-		{ id: 'add-dr-strange-to-on-call', title: 'Add Dr. Strange to on-call', column: 'todo', order: 1 },
-		{ id: 'order-pym-particles-bulk', title: 'Order Pym Particles (bulk)', column: 'todo', order: 2 },
-		{ id: 'take-over-universe-backlog', title: 'Take over universe (backlog)', column: 'todo', order: 3 },
-		{ id: 'stop-thanos-deprioritised', title: 'Stop Thanos (deprioritised)', column: 'inprogress', order: 0 },
-		{ id: 'refactor-vibranium-service', title: 'Refactor Vibranium service', column: 'inprogress', order: 1 },
-		{ id: 'recruit-loki-he-quit', title: 'Recruit Loki (he quit)', column: 'done', order: 0 },
-		{ id: 'i-am-inevitable', title: 'I am inevitable ✅', column: 'done', order: 1 },
-	]);
+	let columns = $state<Record<ColumnId, Card[]>>({
+		todo: [
+			{ id: 'fix-bifrost-ci-pipeline', title: 'Fix Bifrost CI pipeline' },
+			{ id: 'add-dr-strange-to-on-call', title: 'Add Dr. Strange to on-call' },
+			{ id: 'order-pym-particles-bulk', title: 'Order Pym Particles (bulk)' },
+			{ id: 'take-over-universe-backlog', title: 'Take over universe (backlog)' },
+		],
+		inprogress: [
+			{ id: 'stop-thanos-deprioritised', title: 'Stop Thanos (deprioritised)' },
+			{ id: 'refactor-vibranium-service', title: 'Refactor Vibranium service' },
+		],
+		done: [
+			{ id: 'recruit-loki-he-quit', title: 'Recruit Loki (he quit)' },
+			{ id: 'i-am-inevitable', title: 'I am inevitable ✅' },
+		],
+	});
 
-	let preview = $state<PreviewState>({ col: null, index: null });
 	let draggingCardId = $state<string | null>(null);
-	let draggingFromCol = $state<ColumnId | null>(null);
 	let draggingCardHeight = $state(62);
 	let draggingCardWidth = $state(220);
 
@@ -78,42 +74,6 @@
 		};
 	}
 
-	function sortByOrder(a: Card, b: Card) {
-		return a.order - b.order;
-	}
-
-	function getCard(cardId: string | null) {
-		return cardId ? (cards.find((card) => card.id === cardId) ?? null) : null;
-	}
-
-	function hasCrossColumnPreview() {
-		return Boolean(
-			draggingCardId && draggingFromCol && preview.col && preview.col !== draggingFromCol && preview.index !== null
-		);
-	}
-
-	function getRenderColumn(card: Card) {
-		if (hasCrossColumnPreview() && card.id === draggingCardId) {
-			return preview.col!;
-		}
-		return card.column;
-	}
-
-	function getRenderOrder(card: Card) {
-		if (!hasCrossColumnPreview()) return card.order;
-		if (card.id === draggingCardId) return preview.index!;
-		if (card.column === preview.col && card.order >= preview.index!) return card.order + 1;
-		return card.order;
-	}
-
-	function rendersInColumn(card: Card, colId: ColumnId) {
-		return getRenderColumn(card) === colId;
-	}
-
-	function getCommittedColumnCards(colId: ColumnId) {
-		return cards.filter((card) => card.column === colId).sort(sortByOrder);
-	}
-
 	function toLocal(viewportTop: number, viewportLeft: number) {
 		const wrapperRect = boardRef?.getBoundingClientRect();
 		return {
@@ -122,48 +82,7 @@
 		};
 	}
 
-	function setPreview(next: PreviewState) {
-		if (preview.col === next.col && preview.index === next.index) return;
-		preview = next;
-	}
-
-	function getColumnSlots(colId: ColumnId) {
-		return getCommittedColumnCards(colId)
-			.filter((card) => card.id !== draggingCardId)
-			.map((card) => {
-				const element = document.getElementById(`kanban-task-${card.id}`);
-				return element ? { card, rect: element.getBoundingClientRect() } : null;
-			})
-			.filter((slot): slot is { card: Card; rect: DOMRect } => slot !== null)
-			.sort((a, b) => a.rect.top - b.rect.top);
-	}
-
-	function setColumnOrder(colId: ColumnId, nextCards: Card[]) {
-		nextCards.forEach((card, index) => {
-			if (card.column === colId) card.order = index;
-		});
-	}
-
-	function moveCardToColumn(cardId: string, currentCol: ColumnId, targetCol: ColumnId, targetIndex: number) {
-		const dragged = getCard(cardId);
-		if (!dragged) return;
-
-		const sourceCards = getCommittedColumnCards(currentCol).filter((card) => card.id !== cardId);
-		const targetCards = getCommittedColumnCards(targetCol).filter((card) => card.id !== cardId);
-		const clampedIndex = Math.min(Math.max(targetIndex, 0), targetCards.length);
-
-		targetCards.splice(clampedIndex, 0, dragged);
-		dragged.column = targetCol;
-
-		sourceCards.forEach((card, index) => {
-			card.order = index;
-		});
-		targetCards.forEach((card, index) => {
-			card.order = index;
-		});
-	}
-
-	function updateGhostForColumn(colId: ColumnId, pointY: number) {
+	function updateGhostForCard(cardId: string, colId: ColumnId) {
 		const ref = colRefs[colId];
 		if (!ref) {
 			ghostVisible = false;
@@ -171,24 +90,21 @@
 		}
 
 		const colRect = ref.getBoundingClientRect();
-		const slots = getColumnSlots(colId);
-		let idx = slots.length;
+		const cardsInCol = columns[colId];
+		const cardIndex = cardsInCol.findIndex((item) => item.id === cardId);
+		const siblings = cardsInCol
+			.filter((item) => item.id !== cardId)
+			.map((item) => document.getElementById(`kanban-task-${item.id}`)?.getBoundingClientRect())
+			.filter((rect): rect is DOMRect => Boolean(rect));
 
-		for (let i = 0; i < slots.length; i++) {
-			if (pointY < slots[i].rect.top + slots[i].rect.height / 2) {
-				idx = i;
-				break;
-			}
-		}
-
-		const left = slots[0]?.rect.left ?? colRect.left + 15;
+		const left = siblings[0]?.left ?? colRect.left + 15;
 		let top = colRect.top + 48;
 
-		if (slots.length > 0) {
-			if (idx < slots.length) {
-				top = slots[idx].rect.top;
+		if (siblings.length > 0 && cardIndex >= 0) {
+			if (cardIndex < siblings.length) {
+				top = siblings[cardIndex].top;
 			} else {
-				top = slots[slots.length - 1].rect.bottom + 10;
+				top = siblings[siblings.length - 1].bottom + 10;
 			}
 		}
 
@@ -196,53 +112,34 @@
 		ghostVisible = true;
 	}
 
-	function handleDrag(card: Card, info: PanInfo) {
-		const sourceCol = draggingFromCol ?? card.column;
-		const px = info.point.x - window.scrollX;
-		const py = info.point.y - window.scrollY;
-
-		for (const colId of COLUMN_IDS) {
-			const ref = colRefs[colId];
-			if (!ref || colId === sourceCol) continue;
-			const colRect = ref.getBoundingClientRect();
-			if (px <= colRect.left || px >= colRect.right || py <= colRect.top || py >= colRect.bottom) {
-				continue;
-			}
-
-			const slots = getColumnSlots(colId);
-			let idx = slots.length;
-			for (let i = 0; i < slots.length; i++) {
-				if (py < slots[i].rect.top + slots[i].rect.height / 2) {
-					idx = i;
-					break;
-				}
-			}
-
-			setPreview({ col: colId, index: idx });
-			updateGhostForColumn(colId, py);
-			return;
+	function handleDragStart(card: Card, colId: ColumnId) {
+		draggingCardId = card.id;
+		const element = document.getElementById(`kanban-task-${card.id}`);
+		if (element) {
+			const rect = element.getBoundingClientRect();
+			draggingCardHeight = rect.height;
+			draggingCardWidth = rect.width;
 		}
-
-		setPreview({ col: null, index: null });
-		updateGhostForColumn(sourceCol, py);
+		updateGhostForCard(card.id, colId);
 	}
 
-	function handleDrop(cardId: string) {
-		if (draggingFromCol && preview.col !== null && preview.index !== null && preview.col !== draggingFromCol) {
-			moveCardToColumn(cardId, draggingFromCol, preview.col, preview.index);
-		}
-
-		preview = { col: null, index: null };
-		draggingCardId = null;
-		draggingFromCol = null;
-		ghostVisible = false;
+	function handleDrag(card: Card, colId: ColumnId) {
+		if (draggingCardId !== card.id) draggingCardId = card.id;
+		updateGhostForCard(card.id, colId);
 	}
 
-	async function handleCardKeydown(event: KeyboardEvent, card: Card) {
+	function handleDragEnd(cardId: string) {
+		if (draggingCardId === cardId) {
+			draggingCardId = null;
+			ghostVisible = false;
+		}
+	}
+
+	async function handleCardKeydown(event: KeyboardEvent, card: Card, colId: ColumnId) {
 		if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
 
 		event.preventDefault();
-		const currentCards = getCommittedColumnCards(card.column);
+		const currentCards = columns[colId];
 		const currentIndex = currentCards.findIndex((item) => item.id === card.id);
 		if (currentIndex === -1) return;
 
@@ -254,27 +151,25 @@
 			const nextCards = [...currentCards];
 			const [movedCard] = nextCards.splice(currentIndex, 1);
 			nextCards.splice(targetIndex, 0, movedCard);
-			setColumnOrder(card.column, nextCards);
-			announcement = `${card.title} moved to position ${targetIndex + 1} in ${COL_LABELS[card.column]}`;
+			columns[colId] = nextCards;
+			announcement = `${card.title} moved to position ${targetIndex + 1} in ${COL_LABELS[colId]}`;
 		} else {
 			const columnOffset = event.key === 'ArrowLeft' ? -1 : 1;
-			const currentColumnIndex = COLUMN_IDS.indexOf(card.column);
+			const currentColumnIndex = COLUMN_IDS.indexOf(colId);
 			const targetColumn = COLUMN_IDS[currentColumnIndex + columnOffset];
 			if (!targetColumn) return;
 
-			const targetIndex = Math.min(currentIndex, getCommittedColumnCards(targetColumn).length);
-			moveCardToColumn(card.id, card.column, targetColumn, targetIndex);
+			const targetIndex = Math.min(currentIndex, columns[targetColumn].length);
+			columns[colId] = currentCards.filter((item) => item.id !== card.id);
+			const nextTarget = [...columns[targetColumn]];
+			nextTarget.splice(targetIndex, 0, card);
+			columns[targetColumn] = nextTarget;
 			announcement = `${card.title} moved to ${COL_LABELS[targetColumn]}, position ${targetIndex + 1}`;
 		}
 
 		await tick();
 		document.getElementById(`kanban-task-${card.id}`)?.focus();
 	}
-
-	// Layout dependency: tracks cross-column preview state so siblings animate
-	let layoutDep = $derived(
-		draggingCardId ? `${draggingCardId}:${preview.col ?? ''}:${preview.index ?? ''}` : ''
-	);
 </script>
 
 <Box>
@@ -288,7 +183,7 @@
 			></div>
 		{/if}
 
-		<LayoutGroup>
+		<Reorder.Board>
 			{#each COLUMN_IDS as colId (colId)}
 				<div class="column" style="border-top: 3px solid {COL_ACCENT[colId]}" {@attach captureColumn(colId)}>
 					<h3 class="col-title" style="color: {COL_ACCENT[colId]}">
@@ -298,66 +193,50 @@
 						as="div"
 						role="list"
 						aria-label={COL_LABELS[colId]}
-						values={cards}
-						onReorder={(next) => {
-							if (hasCrossColumnPreview()) return;
-							setColumnOrder(colId, next);
-						}}
+						values={columns[colId]}
+						onReorder={(next: Card[]) => (columns[colId] = next)}
 						class="task-list"
 					>
-						{#snippet children({ item: card })}
-							{#if rendersInColumn(card, colId)}
-								<Reorder.Item
-									as="div"
-									id={`kanban-task-${card.id}`}
-									value={card}
-									layoutId={card.id}
-									layoutDependency={layoutDep}
-									drag={true}
-									style={{ order: getRenderOrder(card) }}
-									onDragStart={() => {
-										draggingCardId = card.id;
-										draggingFromCol = card.column;
-										const element = document.getElementById(`kanban-task-${card.id}`);
-										if (element) {
-											const rect = element.getBoundingClientRect();
-											draggingCardHeight = rect.height;
-											draggingCardWidth = rect.width;
-										}
-									}}
-									onDrag={(_event, info) => handleDrag(card, info as PanInfo)}
-									onDragEnd={() => handleDrop(card.id)}
-									role="listitem"
-									tabindex="0"
-									aria-roledescription="draggable card"
-									aria-label={`${card.title}, position ${card.order + 1} in ${COL_LABELS[card.column]}`}
-									aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-									onkeydown={(event: KeyboardEvent) => handleCardKeydown(event, card)}
-									whileDrag={{
-										scale: 1.05,
-										rotate: 3,
-										zIndex: 10,
-										boxShadow: '0 10px 20px rgba(0,0,0,0.3)',
-									}}
-									transition={{
-										rotate: { type: 'spring', damping: 12, stiffness: 200 },
-										scale: { type: 'spring', damping: 15, stiffness: 200 },
-									}}
-									class="card"
-								>
-									{card.title}
-								</Reorder.Item>
-							{/if}
+						{#snippet children({ item: card, id: index }: { item: Card; id: number })}
+							<Reorder.Item
+								as="div"
+								id={`kanban-task-${card.id}`}
+								value={card}
+								drag={true}
+								onDragStart={() => handleDragStart(card, colId)}
+								onDrag={() => handleDrag(card, colId)}
+								onDragEnd={() => handleDragEnd(card.id)}
+								role="listitem"
+								tabindex="0"
+								aria-roledescription="draggable card"
+								aria-label={`${card.title}, position ${index + 1} in ${COL_LABELS[colId]}`}
+								aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+								onkeydown={(event: KeyboardEvent) => handleCardKeydown(event, card, colId)}
+								whileDrag={{
+									scale: 1.05,
+									rotate: 3,
+									zIndex: 10,
+									boxShadow: '0 10px 20px rgba(0,0,0,0.3)',
+								}}
+								transition={{
+									rotate: { type: 'spring', damping: 12, stiffness: 200 },
+									scale: { type: 'spring', damping: 15, stiffness: 200 },
+								}}
+								class="card"
+							>
+								{card.title}
+							</Reorder.Item>
 						{/snippet}
 					</Reorder.Group>
 				</div>
 			{/each}
-		</LayoutGroup>
+		</Reorder.Board>
 	</div>
 </Box>
 
 <style>
 	.column {
+		position: relative;
 		background: #222;
 		width: 250px;
 		padding: 15px;
@@ -368,15 +247,21 @@
 	}
 
 	.col-title {
+		position: relative;
+		z-index: 1;
 		margin: 0 0 15px 0;
 		font-size: 14px;
 		font-weight: 600;
 		letter-spacing: 0.05em;
+		pointer-events: none;
 	}
 
 	:global(.task-list) {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
+		margin-top: -50px;
+		padding-top: 50px;
 	}
 
 	:global(.card) {
@@ -388,7 +273,8 @@
 		cursor: grab;
 		border: 1px solid #444;
 		user-select: none;
-		width: 25ch;
+		width: 100%;
+		box-sizing: border-box;
 	}
 
 	:global(.card:active) {

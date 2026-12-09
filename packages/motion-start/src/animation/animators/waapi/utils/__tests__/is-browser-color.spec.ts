@@ -40,6 +40,12 @@ describe('hasBrowserOnlyColors', () => {
 		expect(hasBrowserOnlyColors(['#ffffff', 'oklch(0.65 0.18 260)'])).toBe(true);
 	});
 
+	it('returns true for uppercase and leading-whitespace browser-only colors', () => {
+		expect(hasBrowserOnlyColors(['OKLCH(0.65 0.18 260)'])).toBe(true);
+		expect(hasBrowserOnlyColors(['  oklch(0.65 0.18 260)'])).toBe(true);
+		expect(hasBrowserOnlyColors([' COLOR-MIX(in srgb, red 50%, blue)'])).toBe(true);
+	});
+
 	it('returns false for hex colors', () => {
 		expect(hasBrowserOnlyColors(['#ffffff', '#000000'])).toBe(false);
 	});

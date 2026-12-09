@@ -77,17 +77,6 @@ describe.skipIf(typeof Element === 'undefined')('supportsBrowserAnimation', () =
 		expect(supportsBrowserAnimation(createSVGMockOptions())).toBe(true);
 	});
 
-	it('returns true for transform on SVG elements', () => {
-		expect(
-			supportsBrowserAnimation(
-				createSVGMockOptions({
-					name: 'transform',
-					keyframes: ['translateX(0px)', 'translateX(100px)'],
-				})
-			)
-		).toBe(true);
-	});
-
 	it('returns false when the subject is not an element', () => {
 		expect(
 			supportsBrowserAnimation(
@@ -232,6 +221,17 @@ describe.skipIf(typeof Element === 'undefined')('supportsBrowserAnimation', () =
 				})
 			)
 		).toBe(true);
+	});
+
+	it('returns false for SVG transform animations so SVGVisualElement writes centred transformOrigin', () => {
+		expect(
+			supportsBrowserAnimation(
+				createSVGMockOptions({
+					name: 'transform',
+					keyframes: ['rotate(0deg)', 'rotate(90deg)'],
+				})
+			)
+		).toBe(false);
 	});
 
 	it('returns false for non-color properties with oklch keyframes', () => {

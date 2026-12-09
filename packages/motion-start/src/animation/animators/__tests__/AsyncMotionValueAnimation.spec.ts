@@ -335,7 +335,7 @@ describe.skipIf(typeof Element === 'undefined')('AsyncMotionValueAnimation', () 
 			animation.stop();
 		});
 
-		test('selects NativeAnimationExtended for SVG color properties with oklch keyframes', () => {
+		test('selects NativeAnimationExtended for SVG color properties with oklch keyframes and commits attribute without sticky inline style', () => {
 			const element = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
 			const nativeAnimation = createMockAnimation();
 			Element.prototype.animate = vi.fn(() => nativeAnimation);
@@ -356,7 +356,10 @@ describe.skipIf(typeof Element === 'undefined')('AsyncMotionValueAnimation', () 
 
 			expect(animation.duration).toBe(0.1);
 			expect(animation.animation).toBeInstanceOf(NativeAnimationExtended);
-			animation.stop();
+			animation.complete();
+			expect(fill.get()).toBe('oklch(0.65 0.18 260)');
+			expect(element.getAttribute('fill')).toBe('oklch(0.65 0.18 260)');
+			expect(element.style.fill).toBe('');
 		});
 
 		test('disables WAAPI and uses JSAnimation during optimized-appear handoff', () => {

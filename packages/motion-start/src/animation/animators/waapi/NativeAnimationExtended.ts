@@ -8,6 +8,7 @@ import { backInOut } from '../../../easing/back.js';
 import { circInOut } from '../../../easing/circ.js';
 import type { EasingDefinition } from '../../../easing/types.js';
 import { createGeneratorEasing } from '../../../easing/utils/create-generator-easing.js';
+import { camelToDash } from '../../../render/dom/utils/camel-to-dash.js';
 import type { ResolvedKeyframes } from '../../../render/utils/KeyframesResolver.js';
 import { millisecondsToSeconds, secondsToMilliseconds } from '../../../utils/time-conversion.js';
 import type { MotionValue } from '../../../value/index.js';
@@ -230,7 +231,22 @@ export class NativeAnimationExtended<T extends string | number = any> extends Na
 			const { onComplete } = this.options;
 			const keyframe = getFinalKeyframe(keyframes, this.options, finalKeyframe, this.speed);
 			motionValue.set(keyframe);
-			setStyle(domElement, name, keyframe);
+
+			const isNonRootSvg =
+				typeof SVGElement !== 'undefined' &&
+				domElement instanceof SVGElement &&
+				domElement.tagName.toLowerCase() !== 'svg';
+
+			if (isNonRootSvg && name !== 'transform' && !name.startsWith('--')) {
+				const owner = this.options.element ?? motionValue.owner;
+				if (owner && 'render' in owner && typeof owner.render === 'function') {
+					owner.render();
+				} else {
+					domElement.setAttribute(camelToDash(name), String(keyframe));
+				}
+			} else {
+				setStyle(domElement, name, keyframe);
+			}
 
 			onComplete?.();
 			this.cancel();

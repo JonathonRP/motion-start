@@ -28,6 +28,7 @@ export interface Props<V = any> {
 	import type { PanSession } from "../../gestures/pan/PanSession.js";
 	import type { Point } from "../../projection/geometry/types.js";
 	import { visualElementStore } from "../../render/store.js";
+	import { isMotionValue } from "../../value/utils/is-motion-value.js";
 	import type {
 		ReorderBoardContext,
 		ReorderBoardGroup,
@@ -47,11 +48,24 @@ export interface Props<V = any> {
 		session?: PanSession;
 		event?: DragEvent;
 		values: Map<string, string | number>;
+		released: boolean;
+		cleanup: () => void;
 	}
 
 	const groups = new Set<ReorderBoardGroup<any>>();
 	const groupsByContext = new Map<ReorderContext<any>, ReorderBoardGroup<any>>();
 	let handoff: Handoff | undefined;
+
+	function clearHandoff(target?: Handoff) {
+		const current = target ?? handoff;
+		if (!current) return;
+		current.cleanup();
+		if (handoff === current) {
+			handoff = undefined;
+		}
+	}
+
+	$effect(() => () => clearHandoff());
 
 	function centre(element: Element): Point {
 		const { left, top, width, height } = element.getBoundingClientRect();
@@ -188,6 +202,9 @@ export interface Props<V = any> {
 			const toValues = to.getValues();
 			const fromValues = from.getValues();
 
+			// Reject transfer if destination already contains this item key.
+			if (toValues.includes(value)) return false;
+
 			let index = toValues.length;
 			if (toElement) {
 				const connected = toValues
@@ -215,7 +232,9 @@ export interface Props<V = any> {
 				? elementDragControls.get(visualElement)
 				: undefined;
 
-			handoff = {
+			clearHandoff();
+			const win = element.ownerDocument.defaultView;
+			const nextHandoff: Handoff = {
 				value,
 				to,
 				element,
@@ -224,7 +243,22 @@ export interface Props<V = any> {
 				session: controls?.panSession,
 				event,
 				values: snapshotValues(element),
+				released: false,
+				cleanup: () => {},
 			};
+			if (win) {
+				const onPointerRelease = () => {
+					nextHandoff.released = true;
+					clearHandoff(nextHandoff);
+				};
+				win.addEventListener("pointerup", onPointerRelease, true);
+				win.addEventListener("pointercancel", onPointerRelease, true);
+				nextHandoff.cleanup = () => {
+					win.removeEventListener("pointerup", onPointerRelease, true);
+					win.removeEventListener("pointercancel", onPointerRelease, true);
+				};
+			}
+			handoff = nextHandoff;
 
 			flushSync(() => {
 				from.invalidateLayout();
@@ -235,13 +269,12 @@ export interface Props<V = any> {
 				fromValues.filter((item) => item !== value),
 				value,
 			);
-			const nextToValues = toValues.filter((item) => item !== value);
-			const clampedIndex = Math.min(Math.max(index, 0), nextToValues.length);
+			const clampedIndex = Math.min(Math.max(index, 0), toValues.length);
 			to.onReorder(
 				[
-					...nextToValues.slice(0, clampedIndex),
+					...toValues.slice(0, clampedIndex),
 					value,
-					...nextToValues.slice(clampedIndex),
+					...toValues.slice(clampedIndex),
 				],
 				value,
 			);
@@ -256,10 +289,14 @@ export interface Props<V = any> {
 			}
 
 			const { controls, session, event } = latest;
-			// If the source item is still mounted and no longer dragging, the
-			// gesture ended before the target item arrived.
-			if (!event || (!controls?.isDragging && latest.element.isConnected)) {
-				handoff = undefined;
+			// If the pointer was released or the source item is still mounted and
+			// no longer dragging, the gesture ended before the target item arrived.
+			if (
+				latest.released ||
+				!event ||
+				(!controls?.isDragging && latest.element.isConnected)
+			) {
+				clearHandoff(latest);
 				return false;
 			}
 
@@ -279,7 +316,9 @@ export interface Props<V = any> {
 			 */
 			tick().then(() => {
 				microtask.read(() => {
-					if (!element.isConnected) return;
+					const wasReleased = latest.released;
+					latest.cleanup();
+					if (wasReleased || !element.isConnected) return;
 
 					const visualElement = visualElementStore.get(element);
 					const nextControls = visualElement
@@ -293,13 +332,26 @@ export interface Props<V = any> {
 					}
 
 					const targetCentre = pageCentre(element);
+					const prevX = Number(visualElement.getValue("x")?.get() ?? 0) || 0;
+					const prevY = Number(visualElement.getValue("y")?.get() ?? 0) || 0;
 
 					/**
 					 * Restore active motion values (e.g. mid-way through
 					 * whileDrag) after reading base values from the new element
-					 * so release animates back cleanly.
+					 * so release animates back cleanly, without overwriting
+					 * external MotionValues explicitly bound on the destination.
 					 */
+					const destProps = visualElement.getProps?.();
+					const destStyle = destProps?.style as
+						| Record<string, unknown>
+						| undefined;
 					for (const [key, current] of latest.values) {
+						if (
+							destProps?.values?.[key] ||
+							isMotionValue(destStyle?.[key])
+						) {
+							continue;
+						}
 						visualElement
 							.getValue(key, visualElement.readValue(key, current) ?? current)
 							?.set(current);
@@ -309,8 +361,8 @@ export interface Props<V = any> {
 						visualElement.getTransformPagePoint() || ((p: Point) => p);
 					const a = transform(latest.centre);
 					const b = transform(targetCentre);
-					visualElement.getValue("x", 0).set(a.x - b.x);
-					visualElement.getValue("y", 0).set(a.y - b.y);
+					visualElement.getValue("x", 0).set(prevX + (a.x - b.x));
+					visualElement.getValue("y", 0).set(prevY + (a.y - b.y));
 					visualElement.render();
 
 					if (controls?.isDragging) {
@@ -334,7 +386,7 @@ export interface Props<V = any> {
 
 		end: (value) => {
 			if (handoff?.value === value) {
-				handoff = undefined;
+				clearHandoff();
 			}
 		},
 	};
