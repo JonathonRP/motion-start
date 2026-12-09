@@ -1,5 +1,14 @@
 # motion-start
 
+## 0.2.0-next.9
+
+### Patch Changes
+
+- 9ff8eca: Refactor the animation core to align with Motion v12's flatter animator architecture: introduce `WithPromise`, replace `BaseAnimation`/`MainThreadAnimation`/`AcceleratedAnimation` with `JSAnimation` and `AsyncMotionValueAnimation` (selecting WAAPI vs JS after keyframe resolution with automatic JS fallback), split `NativeAnimation` into `NativeAnimation`, `NativeAnimationExtended`, and `NativeAnimationWrapper`, split `GroupPlaybackControls` into `GroupAnimation` and `GroupAnimationWithThen`, and replace `instantAnimationState` with `MotionGlobalConfig.instantAnimations`.
+- c19849f: Extract framework-agnostic `followValue`/`attachFollow` and `springValue`/`attachSpring` primitives on top of `JSAnimation` (`animateValue`) for upstream Motion v12 parity, and simplify `useSpring` into a thin Svelte wrapper delegating to `attachSpring` with proper `cancelFrame` and source subscription cleanup.
+- d614d1e: Add granular dirty-slot DOM and SVG rendering behind the projection gate (`#3749` adaptation) so non-projecting elements only write modified transform, transform-origin, SVG path, CSS variable, or style/attribute keys per frame.
+- c99679b: Remove dead `renderState` / `createRenderState` plumbing and slim `buildHTMLStyles` / `buildSVGAttrs` into stateless initial/SSR builders while preserving optional `VisualState.renderState` and `buildTransform` compatibility.
+
 ## 0.2.0-next.8
 
 ### Patch Changes
