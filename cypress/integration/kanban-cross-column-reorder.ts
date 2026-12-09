@@ -110,6 +110,8 @@ describe('Kanban cross-column reorder', () => {
 					pageY: targetRect.top + 20,
 					force: true,
 				})
+				.get('.drop-ghost')
+				.should('not.exist')
 				.get('.column')
 				.eq(1)
 				.find('.card')

@@ -24,7 +24,7 @@ export interface Props<V> {
 	 *
 	 * @public
 	 */
-	onReorder?: (newOrder: V[]) => void;
+	onReorder?: (newOrder: V[], moved?: V) => void;
 
 	/**
 	 * The latest values state.
@@ -58,17 +58,23 @@ function compareMin<V>(a: ItemData<V>, b: ItemData<V>) {
 </script>
 
 <script lang="ts" generics="V">
-	import { flushSync, tick, type Component, type Snippet } from "svelte";
+	import { flushSync, onDestroy, tick, type Component, type Snippet } from "svelte";
 	import type { SvelteHTMLElements } from "svelte/elements";
+	import { useReorderBoardContext } from "../../context/ReorderBoardContext.js";
 	import { setReorderContext } from "../../context/ReorderContext.js";
 	import { motion } from "../../render/components/motion/proxy.js";
 	import type { HTMLMotionProps } from "../../render/html/types.js";
 	import { invariant } from "../../utils/errors.js";
+	import { isRefObject } from "../../utils/is-ref-object.js";
 	import { createReactiveInvalidation } from "../../utils/reactive-invalidation.js";
 	import type { Ref } from "../../utils/safe-react-types.js";
 
 	import type { PropsWithChildren } from "../../utils/types.js";
-	import { type ReorderContext, type ItemData } from "./types.js";
+	import {
+		type ReorderBoardGroup,
+		type ReorderContext,
+		type ItemData,
+	} from "./types.js";
 	import { checkReorder } from "./utils/check-reorder.svelte.js";
 
 	let {
@@ -104,7 +110,18 @@ function compareMin<V>(a: ItemData<V>, b: ItemData<V>) {
 	);
 
 	let order: ItemData<V>[] = [];
+	const itemElements = new Map<V, HTMLElement>();
+	let groupElement: HTMLElement | null = null;
 	const layoutInvalidation = createReactiveInvalidation();
+
+	const mergedRef = (instance: unknown) => {
+		groupElement = instance instanceof HTMLElement ? instance : null;
+		if (typeof externalRef === "function") {
+			(externalRef as (node: unknown) => void)(instance);
+		} else if (isRefObject<unknown>(externalRef)) {
+			(externalRef as { current: unknown }).current = instance;
+		}
+	};
 
 	// Guard against multiple onReorder calls in the same render cycle.
 	let isReordering = false;
@@ -124,6 +141,13 @@ function compareMin<V>(a: ItemData<V>, b: ItemData<V>) {
 			return axis;
 		},
 		layoutInvalidation,
+		setItemElement: (value, element) => {
+			if (element) {
+				itemElements.set(value, element);
+			} else {
+				itemElements.delete(value);
+			}
+		},
 		registerItem: (value, layout) => {
 			const idx = order.findIndex((entry) => value === entry.value);
 			if (idx !== -1) {
@@ -135,6 +159,7 @@ function compareMin<V>(a: ItemData<V>, b: ItemData<V>) {
 		},
 		unregisterItem: (value) => {
 			order = order.filter((entry) => entry.value !== value);
+			itemElements.delete(value);
 		},
 		updateOrder: (item, offset, velocity) => {
 			if (isReordering) return;
@@ -153,7 +178,7 @@ function compareMin<V>(a: ItemData<V>, b: ItemData<V>) {
 						flushSync(() => {
 							layoutInvalidation.invalidate();
 						});
-						onReorder?.(reordered);
+						onReorder?.(reordered, item);
 					} finally {
 						queueMicrotask(() => {
 							isReordering = false;
@@ -165,9 +190,28 @@ function compareMin<V>(a: ItemData<V>, b: ItemData<V>) {
 	});
 
 	setReorderContext(context);
+
+	const board = useReorderBoardContext();
+	if (board) {
+		const boardGroup: ReorderBoardGroup<V> = {
+			context,
+			getElement: () => groupElement,
+			getValues: () => validatedValues,
+			getAxis: () => axis,
+			getItemElement: (item) => itemElements.get(item),
+			invalidateLayout: () => {
+				layoutInvalidation.invalidate();
+			},
+			onReorder: (next, moved) => {
+				onReorder?.(next, moved);
+			},
+		};
+		const remove = board.add(boardGroup);
+		onDestroy(remove);
+	}
 </script>
 
-<ReorderGroup {...props} bind:ref={externalRef} ignoreStrict>
+<ReorderGroup {...props} ref={mergedRef} ignoreStrict>
 	{#each validatedValues as item, indx (item)}
 		{@render children({ item, id: indx })}
 	{/each}

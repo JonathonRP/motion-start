@@ -3,11 +3,7 @@
 
 	const x = useMotionValue(0);
 	const rotate = useTransform(x, [-140, 140], [-24, 24]);
-	const background = useTransform(
-		x,
-		[-140, 0, 140],
-		["oklch(62% 0.2 20)", "var(--theme-color-brand, #a855f7)", "oklch(70% 0.18 155)"]
-	);
+	const background = useTransform(x, [-140, 0, 140], ["#e11d48", "#a855f7", "#10b981"]);
 </script>
 
 <div

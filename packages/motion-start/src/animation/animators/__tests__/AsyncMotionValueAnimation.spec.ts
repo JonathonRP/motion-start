@@ -230,11 +230,11 @@ describe.skipIf(typeof Element === 'undefined')('AsyncMotionValueAnimation', () 
 		 * Regression test for motion 11.18.2:
 		 * "Animations with `transformTemplate` not hardware accelerated."
 		 */
-		test('disables WAAPI and uses JSAnimation when element has a transformTemplate', () => {
+		test('disables WAAPI and uses JSAnimation for transform when element has a transformTemplate', () => {
 			const element = document.createElement('div');
 			Element.prototype.animate = vi.fn(() => createMockAnimation());
 
-			const opacity = motionValue(1, {
+			const transform = motionValue('translateX(0px)', {
 				owner: {
 					current: element,
 					getProps: () => ({ transformTemplate: () => 'none' }),
@@ -242,9 +242,9 @@ describe.skipIf(typeof Element === 'undefined')('AsyncMotionValueAnimation', () 
 			});
 
 			const animation = new AsyncMotionValueAnimation({
-				name: 'opacity',
-				motionValue: opacity,
-				keyframes: [1, 0],
+				name: 'transform',
+				motionValue: transform,
+				keyframes: ['translateX(0px)', 'translateX(100px)'],
 				duration: 100,
 				autoplay: false,
 			});
@@ -252,6 +252,114 @@ describe.skipIf(typeof Element === 'undefined')('AsyncMotionValueAnimation', () 
 			expect(animation.duration).toBe(0.1);
 			expect(animation.animation).toBeInstanceOf(JSAnimation);
 			expect(Element.prototype.animate).not.toHaveBeenCalled();
+		});
+
+		test('selects NativeAnimationExtended for color properties with browser-only colors like oklch', () => {
+			const element = document.createElement('div');
+			const nativeAnimation = createMockAnimation();
+			const animateSpy = vi.fn(() => nativeAnimation);
+			Element.prototype.animate = animateSpy;
+
+			const backgroundColor = motionValue('#ffffff', {
+				owner: {
+					current: element,
+					getProps: () => ({}),
+				},
+			});
+
+			const animation = new AsyncMotionValueAnimation({
+				name: 'backgroundColor',
+				motionValue: backgroundColor,
+				keyframes: ['#ffffff', 'oklch(0.65 0.18 260)'],
+				duration: 100,
+			});
+
+			expect(animation.duration).toBe(0.1);
+			expect(animation.animation).toBeInstanceOf(NativeAnimationExtended);
+			expect(animateSpy).toHaveBeenCalledOnce();
+
+			animation.complete();
+			expect(backgroundColor.get()).toBe('oklch(0.65 0.18 260)');
+		});
+
+		test('selects JSAnimation for color properties with standard hex keyframes', () => {
+			const element = document.createElement('div');
+			Element.prototype.animate = vi.fn(() => createMockAnimation());
+
+			const backgroundColor = motionValue('#ffffff', {
+				owner: {
+					current: element,
+					getProps: () => ({}),
+				},
+			});
+
+			const animation = new AsyncMotionValueAnimation({
+				name: 'backgroundColor',
+				motionValue: backgroundColor,
+				keyframes: ['#ffffff', '#000000'],
+				duration: 100,
+				autoplay: false,
+			});
+
+			expect(animation.duration).toBe(0.1);
+			expect(animation.animation).toBeInstanceOf(JSAnimation);
+			expect(Element.prototype.animate).not.toHaveBeenCalled();
+		});
+
+		test('keeps browser-only color keyframes intact on WAAPI when using spring transition', () => {
+			const element = document.createElement('div');
+			const nativeAnimation = createMockAnimation();
+			Element.prototype.animate = vi.fn(() => nativeAnimation);
+			const animateSpy = vi.fn(() => nativeAnimation);
+			element.animate = animateSpy;
+
+			const backgroundColor = motionValue('#ffffff', {
+				owner: {
+					current: element,
+					getProps: () => ({}),
+				},
+			});
+
+			const animation = new AsyncMotionValueAnimation({
+				name: 'backgroundColor',
+				motionValue: backgroundColor,
+				keyframes: ['#ffffff', 'oklch(0.65 0.18 260)'],
+				type: 'spring',
+			});
+
+			expect(animation.duration).toBeGreaterThan(0);
+			expect(animation.animation).toBeInstanceOf(NativeAnimationExtended);
+			expect(animateSpy).toHaveBeenCalledOnce();
+			const [passedKeyframes] = animateSpy.mock.calls[0] as unknown as [PropertyIndexedKeyframes];
+			expect(passedKeyframes.backgroundColor).toEqual(['#ffffff', 'oklch(0.65 0.18 260)']);
+			animation.stop();
+		});
+
+		test('selects NativeAnimationExtended for SVG color properties with oklch keyframes and commits attribute without sticky inline style', () => {
+			const element = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+			const nativeAnimation = createMockAnimation();
+			Element.prototype.animate = vi.fn(() => nativeAnimation);
+
+			const fill = motionValue('#ffffff', {
+				owner: {
+					current: element,
+					getProps: () => ({}),
+				},
+			});
+
+			const animation = new AsyncMotionValueAnimation({
+				name: 'fill',
+				motionValue: fill,
+				keyframes: ['#ffffff', 'oklch(0.65 0.18 260)'],
+				duration: 100,
+			});
+
+			expect(animation.duration).toBe(0.1);
+			expect(animation.animation).toBeInstanceOf(NativeAnimationExtended);
+			animation.complete();
+			expect(fill.get()).toBe('oklch(0.65 0.18 260)');
+			expect(element.getAttribute('fill')).toBe('oklch(0.65 0.18 260)');
+			expect(element.style.fill).toBe('');
 		});
 
 		test('disables WAAPI and uses JSAnimation during optimized-appear handoff', () => {

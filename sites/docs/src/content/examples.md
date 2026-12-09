@@ -141,9 +141,8 @@ Read more in [Reorder](/docs/components/reorder).
 
 ## Kanban board
 
-Each column is a `Reorder.Group`, so cards shuffle smoothly within that list. Giving every
-`Reorder.Item` a `layoutId` adds the other half of a kanban board: the same card can be re-parented
-into another group without either column losing track of it.
+Wrap per-column `Reorder.Group` lists inside `Reorder.Board` so cards shuffle smoothly within their
+column and cross freely into any other column in one continuous gesture.
 
 Drag a card anywhere on the board, or focus one and use the arrow keys.
 
@@ -152,38 +151,28 @@ Drag a card anywhere on the board, or focus one and use the arrow keys.
 </DemoContainer>
 
 ```svelte
-{#each columns as column (column)}
-	<Reorder.Group
-		values={cards}
-		onReorder={(next) => {
-			if (previewColumn) return;
-			reindex(next, column);
-		}}
-	>
-		{#snippet children({ item: card })}
-			{#if renderColumn(card) === column}
+<Reorder.Board>
+	{#each columns as column (column)}
+		<Reorder.Group
+			values={lists[column]}
+			onReorder={(next) => (lists[column] = next)}
+		>
+			{#snippet children({ item: card })}
 				<Reorder.Item
 					value={card}
-					layoutId={card.id}
-					drag
-					dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
-					dragElastic={1}
-					onDrag={(event, info) => previewDrop(card, info)}
-					onDragEnd={(event, info) => commitDrop(card, info)}
 					whileDrag={{ scale: 1.04, rotate: -1.5, zIndex: 10 }}
 				>
 					{card.title}
 				</Reorder.Item>
-			{/if}
-		{/snippet}
-	</Reorder.Group>
-{/each}
+			{/snippet}
+		</Reorder.Group>
+	{/each}
+</Reorder.Board>
 ```
 
-Every group receives the same stable card objects. The conditional chooses the one column that
-renders each card; when that choice changes during a drag, `layoutId` transfers the live gesture to
-the new list. The preview opens the target slot immediately, while release commits its column and
-order.
+Each column owns its own array of cards. When a dragged card crosses into another `Reorder.Group`,
+`Reorder.Board` updates both groups, animates siblings into place, and transfers the live drag
+gesture to the target list.
 
 Read more in [Reorder](/docs/components/reorder).
 

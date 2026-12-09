@@ -63,6 +63,7 @@ export interface ValueAnimationOptionsWithRenderContext<V extends string | numbe
 	motionValue?: MotionValue<V>;
 	element?: VisualElement<unknown>;
 	isHandoff?: boolean;
+	hasOnUpdate?: boolean;
 }
 
 export interface AnimationScope<T = any> {
