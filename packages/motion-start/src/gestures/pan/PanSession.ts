@@ -103,6 +103,12 @@ interface PanSessionOptions {
 	transformPagePoint?: TransformPoint;
 	contextWindow?: (Window & typeof globalThis) | null;
 	dragSnapToOrigin?: boolean;
+	distanceThreshold?: number;
+	/**
+	 * Start panning from `event` straight away, as if the pointer had moved
+	 * there, rather than waiting for it to move past `distanceThreshold`.
+	 */
+	immediate?: boolean;
 }
 
 interface TimestampedPoint extends Point {
@@ -125,9 +131,9 @@ export class PanSession {
 	private startEvent: PointerEvent | null = null;
 
 	/**
-	 * @internal
+	 * The latest pointermove, which may not have been processed yet.
 	 */
-	private lastMoveEvent: PointerEvent | null = null;
+	lastMoveEvent: PointerEvent | null = null;
 
 	/**
 	 * @internal
@@ -159,6 +165,13 @@ export class PanSession {
 	private dragSnapToOrigin: boolean;
 
 	/**
+	 * The distance after which panning should start.
+	 *
+	 * @internal
+	 */
+	private distanceThreshold = 3;
+
+	/**
 	 * @internal
 	 */
 	private contextWindow: PanSessionOptions['contextWindow'] = window;
@@ -166,7 +179,13 @@ export class PanSession {
 	constructor(
 		event: PointerEvent,
 		handlers: Partial<PanSessionHandlers>,
-		{ transformPagePoint, contextWindow, dragSnapToOrigin = false }: PanSessionOptions = {}
+		{
+			transformPagePoint,
+			contextWindow,
+			dragSnapToOrigin = false,
+			distanceThreshold = 3,
+			immediate = false,
+		}: PanSessionOptions = {}
 	) {
 		// If we have more than one touch, don't start detecting this gesture
 		if (!isPrimaryPointer(event)) return;
@@ -174,6 +193,7 @@ export class PanSession {
 		this.dragSnapToOrigin = dragSnapToOrigin;
 		this.handlers = handlers;
 		this.transformPagePoint = transformPagePoint;
+		this.distanceThreshold = immediate ? 0 : distanceThreshold;
 		this.contextWindow = contextWindow || window;
 
 		const info = extractEventInfo(event);
@@ -192,6 +212,11 @@ export class PanSession {
 			addPointerEvent(this.contextWindow, 'pointerup', this.handlePointerUp),
 			addPointerEvent(this.contextWindow, 'pointercancel', this.handlePointerUp)
 		);
+
+		if (immediate) {
+			this.handlePointerMove(event, info);
+			this.updatePoint();
+		}
 	}
 
 	private updatePoint = () => {
@@ -200,10 +225,10 @@ export class PanSession {
 		const info = getPanInfo(this.lastMoveEventInfo, this.history);
 		const isPanStarted = this.startEvent !== null;
 
-		// Only start panning if the offset is larger than 3 pixels. If we make it
-		// any larger than this we'll want to reset the pointer history
-		// on the first update to avoid visual snapping to the cursoe.
-		const isDistancePastThreshold = distance2D(info.offset, { x: 0, y: 0 }) >= 3;
+		// Only start panning if the offset is larger than distanceThreshold pixels.
+		// If we make it any larger than this we'll want to reset the pointer history
+		// on the first update to avoid visual snapping to the cursor.
+		const isDistancePastThreshold = distance2D(info.offset, { x: 0, y: 0 }) >= this.distanceThreshold;
 
 		if (!isPanStarted && !isDistancePastThreshold) return;
 
@@ -221,7 +246,7 @@ export class PanSession {
 		onMove && onMove(this.lastMoveEvent, info);
 	};
 
-	private handlePointerMove = (event: PointerEvent, info: EventInfo) => {
+	handlePointerMove = (event: PointerEvent, info: EventInfo) => {
 		this.lastMoveEvent = event;
 		this.lastMoveEventInfo = transformPoint(info, this.transformPagePoint);
 

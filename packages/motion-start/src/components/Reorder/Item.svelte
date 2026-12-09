@@ -11,12 +11,14 @@ function useDefaultMotionValue(value: any, defaultValue = 0) {
 	import type { SvelteHTMLElements } from "svelte/elements";
 
 	import { type Component, onDestroy } from "svelte";
+	import { useReorderBoardContext } from "../../context/ReorderBoardContext.js";
 	import { useReorderContext } from "../../context/ReorderContext.js";
 	import { motion } from "../../render/components/motion/proxy.js";
 	import { useMotionValue } from "../../value/use-motion-value.svelte.js";
 
 	import type { HTMLMotionProps } from "../../render/html/types.js";
 	import { invariant } from "../../utils/errors.js";
+	import { isRefObject } from "../../utils/is-ref-object.js";
 	import type { Ref } from "../../utils/safe-react-types.js";
 	import type { PropsWithChildren } from "../../utils/types.js";
 	import { useTransform } from "../../value/use-transform.js";
@@ -51,6 +53,7 @@ function useDefaultMotionValue(value: any, defaultValue = 0) {
 		children,
 		style = {},
 		value,
+		onDragStart,
 		onDrag,
 		onDragEnd,
 		layout = true,
@@ -74,10 +77,28 @@ function useDefaultMotionValue(value: any, defaultValue = 0) {
 	);
 
 	const context = useReorderContext();
+	const board = useReorderBoardContext();
 	invariant(
 		Boolean(context),
 		"Reorder.Item must be a child of Reorder.Group",
 	);
+
+	let elementRef: HTMLElement | null = null;
+	let isContinued = false;
+
+	const mergedRef = (instance: unknown) => {
+		const element = instance instanceof HTMLElement ? instance : null;
+		elementRef = element;
+		context?.setItemElement?.(value, element);
+		if (element && board && context && board.receive(context, value, element)) {
+			isContinued = true;
+		}
+		if (typeof externalRef === "function") {
+			(externalRef as (node: unknown) => void)(instance);
+		} else if (isRefObject<unknown>(externalRef)) {
+			(externalRef as { current: unknown }).current = instance;
+		}
+	};
 
 	function getInitialStyleValue(axis: "x" | "y") {
 		return style?.[axis];
@@ -108,7 +129,7 @@ function useDefaultMotionValue(value: any, defaultValue = 0) {
 	that moves items between groups needs in order to animate.
 -->
 <ReorderItem
-	drag={dragProp ?? axis}
+	drag={dragProp ?? (board ? true : axis)}
 	{...props}
 	dragSnapToOrigin
 	style={{
@@ -117,13 +138,24 @@ function useDefaultMotionValue(value: any, defaultValue = 0) {
 		y: point.y,
 		zIndex,
 	}}
+	onDragStart={(event, gesturePoint) => {
+		if (isContinued) {
+			isContinued = false;
+			return;
+		}
+		onDragStart?.(event, gesturePoint);
+	}}
 	onDrag={(event, gesturePoint) => {
 		event.preventDefault();
 
 		const { velocity } = gesturePoint as {
 			velocity: Record<"x" | "y", number>;
 		};
-		if (axis && (axis === "x" || axis === "y")) {
+		const movedAcrossGroups =
+			elementRef && context && board
+				? board.drag(context, value, elementRef, event)
+				: false;
+		if (!movedAcrossGroups && axis && (axis === "x" || axis === "y")) {
 			const axisKey = axis as "x" | "y";
 			if (velocity[axisKey]) {
 				updateOrder?.(value, point[axisKey].get(), velocity[axisKey]);
@@ -131,11 +163,14 @@ function useDefaultMotionValue(value: any, defaultValue = 0) {
 		}
 		onDrag && onDrag(event, gesturePoint);
 	}}
-	{onDragEnd}
+	onDragEnd={(event, gesturePoint) => {
+		board?.end(value);
+		onDragEnd && onDragEnd(event, gesturePoint);
+	}}
 	onLayoutMeasure={(measured) => {
 		registerItem?.(value, measured);
 	}}
-	ref={externalRef}
+	ref={mergedRef}
 	{layout}
 	ignoreStrict
 >
