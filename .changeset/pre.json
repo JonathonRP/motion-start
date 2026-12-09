@@ -7,6 +7,7 @@
     "@motion-start/playground": "0.0.0"
   },
   "changesets": [
+    "animation-refactor-cluster",
     "brave-melons-repeat",
     "bright-cats-render",
     "bright-lions-upgrade",
@@ -15,9 +16,11 @@
     "fix-layout-only-outro-retention",
     "fix-layout-snapshot-and-outro-retention",
     "flatten-motion-component",
+    "follow-value-spring-primitives",
     "frameloop-setup-and-order",
     "fuzzy-dragons-smile",
     "gentle-jars-shave",
+    "granular-dirty-slot-renderer",
     "heavy-donkeys-shout",
     "lucky-donuts-repeat",
     "lucky-pans-invite",
@@ -37,6 +40,7 @@
     "tidy-pandas-smile",
     "tidy-pugs-export",
     "tidy-spiders-jam",
+    "wave4-remove-render-state-plumbing",
     "wild-poems-commit"
   ]
 }
