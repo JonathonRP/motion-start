@@ -5,12 +5,12 @@ Copyright (c) 2018 Framer B.V.
 
 type MotionStyleKey = Exclude<keyof CSSStyleDeclaration, 'length' | 'parentRule'>;
 
-export function setCSSVar(element: HTMLElement, name: string, value: string | number) {
+export function setCSSVar(element: HTMLElement | SVGElement, name: string, value: string | number) {
 	const cssVarName = name.startsWith('--') ? name : `--${name}`;
 	element.style.setProperty(cssVarName, String(value));
 }
 
-export function setStyle(element: HTMLElement, name: string, value: string | number) {
+export function setStyle(element: HTMLElement | SVGElement, name: string, value: string | number) {
 	// `setProperty` doesn't convert camelCase to kebab-case, so multi-word properties
 	// like `clipPath` would be silently dropped. Custom properties can only be set
 	// through `setProperty`.

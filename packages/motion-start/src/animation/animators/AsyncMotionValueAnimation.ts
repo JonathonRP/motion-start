@@ -20,13 +20,12 @@ import type { MotionValue } from '../../value/index.js';
 import type { AnimationPlaybackControls, RepeatType, ValueAnimationOptionsWithRenderContext } from '../types.js';
 import { WithPromise } from '../utils/WithPromise.js';
 import { JSAnimation } from './JSAnimation.js';
-import { acceleratedValues } from './utils/accelerated-values.js';
 import { canAnimate } from './utils/can-animate.js';
 import { NativeAnimation } from './waapi/NativeAnimation.js';
 import { NativeAnimationExtended } from './waapi/NativeAnimationExtended.js';
 import type { NativeAnimationWrapper } from './waapi/NativeAnimationWrapper.js';
 import { getFinalKeyframe } from './waapi/utils/get-final-keyframe.js';
-import { supportsWaapi } from './waapi/utils/supports-waapi.js';
+import { supportsBrowserAnimation } from './waapi/utils/supports-waapi.js';
 
 /**
  * Maximum time allowed between an animation being created and it being
@@ -163,48 +162,24 @@ export class AsyncMotionValueAnimation<T extends string | number>
 		return this.animation;
 	}
 
-	private getWaapiElement(): HTMLElement | undefined {
-		const { name, motionValue, element, repeatDelay, repeatType, damping, type, driver, isHandoff } = this.options;
+	private getWaapiElement(keyframes: ResolvedKeyframes<T>): HTMLElement | SVGElement | undefined {
+		const { motionValue, element } = this.options;
+
+		if (!isMotionValue(motionValue)) {
+			return undefined;
+		}
 
 		if (
-			isHandoff ||
-			!supportsWaapi() ||
-			typeof name !== 'string' ||
-			!acceleratedValues.has(name) ||
-			!isMotionValue(motionValue) ||
-			repeatDelay ||
-			repeatType === 'mirror' ||
-			damping === 0 ||
-			type === 'inertia' ||
-			type === 'decay' ||
-			driver
+			!supportsBrowserAnimation({
+				...this.options,
+				keyframes,
+			})
 		) {
 			return undefined;
 		}
 
 		const owner = element ?? motionValue.owner;
-		if (!owner || !(owner.current instanceof HTMLElement)) {
-			return undefined;
-		}
-
-		const props = owner.getProps?.();
-		/**
-		 * If we're outputting values to onUpdate then we can't use WAAPI as there's
-		 * no way to read the value from WAAPI every frame.
-		 */
-		if (props?.onUpdate) {
-			return undefined;
-		}
-
-		/**
-		 * WAAPI animations bypass the render pipeline, so an element with a
-		 * transformTemplate would lose it for the duration of the animation.
-		 */
-		if (props?.transformTemplate) {
-			return undefined;
-		}
-
-		return owner.current;
+		return owner?.current as HTMLElement | SVGElement | undefined;
 	}
 
 	private createJSAnimation(
@@ -282,7 +257,7 @@ export class AsyncMotionValueAnimation<T extends string | number>
 
 		const startTime = this.options.startTime ?? this.calcStartTime();
 		const autoplay = this.pendingPlayState === 'paused' ? false : this.options.autoplay;
-		const domElement = this.getWaapiElement();
+		const domElement = this.getWaapiElement(keyframes);
 
 		if (domElement && isMotionValue(motionValue) && typeof name === 'string') {
 			try {

@@ -7,9 +7,11 @@ import { anticipate } from '../../../easing/anticipate.js';
 import { backInOut } from '../../../easing/back.js';
 import { circInOut } from '../../../easing/circ.js';
 import type { EasingDefinition } from '../../../easing/types.js';
+import { createGeneratorEasing } from '../../../easing/utils/create-generator-easing.js';
 import type { ResolvedKeyframes } from '../../../render/utils/KeyframesResolver.js';
 import { millisecondsToSeconds, secondsToMilliseconds } from '../../../utils/time-conversion.js';
 import type { MotionValue } from '../../../value/index.js';
+import { spring } from '../../generators/spring/index.js';
 import { isGenerator } from '../../generators/utils/is-generator.js';
 import type { ValueAnimationOptions, ValueAnimationOptionsWithRenderContext } from '../../types.js';
 import { JSAnimation } from '../JSAnimation.js';
@@ -17,6 +19,7 @@ import { isWaapiSupportedEasing } from './easing.js';
 import { startWaapiAnimation } from './index.js';
 import { NativeAnimation } from './NativeAnimation.js';
 import { getFinalKeyframe } from './utils/get-final-keyframe.js';
+import { hasBrowserOnlyColors } from './utils/is-browser-color.js';
 import { setStyle } from './utils/style.js';
 import { supportsLinearEasing } from './utils/supports-linear-easing.js';
 
@@ -96,7 +99,7 @@ export interface NativeAnimationExtendedOptions<T extends string | number = any>
 	extends ValueAnimationOptionsWithRenderContext<T> {
 	name: string;
 	motionValue: MotionValue<T>;
-	domElement: HTMLElement;
+	domElement: HTMLElement | SVGElement;
 	keyframes: ResolvedKeyframes<T>;
 	finalKeyframe?: T;
 }
@@ -143,8 +146,21 @@ export class NativeAnimationExtended<T extends string | number = any> extends Na
 
 		/**
 		 * If this animation needs pre-generated keyframes then generate them via JSAnimation.
+		 * For browser-only colors (oklch, oklab, etc.), JS cannot interpolate between keyframes,
+		 * so convert spring/generator timing to an easing curve instead of sampling values.
 		 */
-		if (requiresPregeneratedKeyframes(options)) {
+		if (hasBrowserOnlyColors(keyframes)) {
+			if (isGenerator(type) || type === 'spring') {
+				if (supportsLinearEasing()) {
+					const generatorOptions = createGeneratorEasing(options, 100, isGenerator(type) ? type : spring);
+					ease = generatorOptions.ease;
+					duration = secondsToMilliseconds(generatorOptions.duration);
+				} else {
+					ease = 'easeOut';
+				}
+				type = 'keyframes';
+			}
+		} else if (requiresPregeneratedKeyframes(options)) {
 			const {
 				onComplete: _onComplete,
 				onUpdate: _onUpdate,

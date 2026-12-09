@@ -50,6 +50,7 @@ export const animateMotionValue =
 			velocity: value.getVelocity(),
 			...valueTransition,
 			delay: -elapsed,
+			hasOnUpdate: Boolean(valueTransition.onUpdate),
 			onUpdate: (v) => {
 				value.set(v);
 				valueTransition.onUpdate && valueTransition.onUpdate(v);
