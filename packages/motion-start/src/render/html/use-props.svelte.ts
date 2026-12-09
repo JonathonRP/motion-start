@@ -9,7 +9,6 @@ import { isMotionValue } from '../../value/utils/is-motion-value.js';
 import type { MotionProps } from '../../motion/types.js';
 import type { ResolvedValues } from '../types.js';
 import { buildHTMLStyles } from './utils/build-styles.js';
-import { createHtmlRenderState } from './utils/create-render-state.js';
 import type { HTMLAttributes } from 'svelte/elements';
 
 type HTMLProps = Omit<HTMLAttributes<HTMLElement>, keyof MotionProps> & MotionProps;
@@ -26,16 +25,10 @@ export function copyRawValuesOnly(
 	}
 }
 
-function useInitialMotionValues({ transformTemplate }: MotionProps, visualState: ResolvedValues) {
-	const visualProps = () => {
-		const state = createHtmlRenderState();
+function buildInitialMotionValues({ transformTemplate }: MotionProps, visualState: ResolvedValues) {
+	const { style, vars } = buildHTMLStyles(visualState, transformTemplate);
 
-		buildHTMLStyles(state, visualState, transformTemplate);
-
-		return Object.assign({}, state.vars, state.style);
-	};
-
-	return visualProps;
+	return Object.assign({}, vars, style);
 }
 
 function useStyle(props: MotionProps, visualState: ResolvedValues): ResolvedValues {
@@ -47,7 +40,7 @@ function useStyle(props: MotionProps, visualState: ResolvedValues): ResolvedValu
 	 */
 	copyRawValuesOnly(style, styleProp as any, props);
 
-	Object.assign(style, useInitialMotionValues(props, visualState)());
+	Object.assign(style, buildInitialMotionValues(props, visualState));
 
 	return style;
 }

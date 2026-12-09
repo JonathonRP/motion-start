@@ -5,20 +5,8 @@ Copyright (c) 2018 Framer B.V.
 
 import type { SvelteHTMLElements, SVGAttributes } from 'svelte/elements';
 import type { MakeMotion, MotionProps } from '../../motion/types.js';
-import type { ForwardRefComponent, HTMLRenderState } from '../html/types.js';
-import type { ResolvedValues } from '../types.js';
+import type { ForwardRefComponent } from '../html/types.js';
 import type { SVGElements } from './supported-elements.js';
-export interface SVGRenderState extends HTMLRenderState {
-	/**
-	 * Measured dimensions of the SVG element to be used to calculate a transform-origin.
-	 */
-	dimensions?: SVGDimensions;
-	/**
-	 * A mutable record of attributes we want to apply directly to the rendered Element
-	 * every frame. We use a mutable data structure to reduce GC during animations.
-	 */
-	attrs: ResolvedValues;
-}
 
 export type SVGDimensions = {
 	x: number;

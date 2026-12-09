@@ -4,7 +4,7 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import { scrapeMotionValuesFromProps } from './utils/scrape-motion-values.svelte.js';
-import type { SVGDimensions, SVGRenderState } from './types.js';
+import type { SVGDimensions } from './types.js';
 import { DOMVisualElement } from '../dom/DOMVisualElement.js';
 import type { DOMVisualElementOptions } from '../dom/types.js';
 import { camelToDash } from '../dom/utils/camel-to-dash.js';
@@ -34,7 +34,7 @@ import { px } from '../../value/types/numbers/units.js';
 import { cancelFrame, frame } from '../../frameloop/index.js';
 import type { VisualElement } from '../VisualElement.svelte.js';
 
-export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderState, DOMVisualElementOptions> {
+export class SVGVisualElement extends DOMVisualElement<SVGElement, DOMVisualElementOptions> {
 	type = 'svg';
 
 	isSVGTag = false;
@@ -82,7 +82,6 @@ export class SVGVisualElement extends DOMVisualElement<SVGElement, SVGRenderStat
 			};
 		}
 
-		this.renderState.dimensions = this.dimensions;
 		this.dirtySlots |= DIRTY_TRANSFORM | DIRTY_TRANSFORM_ORIGIN;
 		this.scheduleRender();
 	};

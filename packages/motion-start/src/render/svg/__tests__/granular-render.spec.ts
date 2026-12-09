@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextFrame } from '../../../test-utils/component-test-utils.js';
 import { motionValue } from '../../../value/index.js';
 import { SVGVisualElement } from '../SVGVisualElement.js';
-import { createSvgRenderState } from '../utils/create-render-state.js';
 import type { MotionProps } from '../../../motion/types.js';
 import type { ResolvedValues } from '../../types.js';
 
@@ -13,7 +12,7 @@ function createSVGVisualElement(props: MotionProps = {}, latestValues: ResolvedV
 		presenceContext: null,
 		reducedMotionConfig: 'never',
 		blockInitialAnimation: false,
-		visualState: { latestValues, renderState: createSvgRenderState() },
+		visualState: { latestValues },
 	});
 }
 

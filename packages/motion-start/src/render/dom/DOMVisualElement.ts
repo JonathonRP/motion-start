@@ -7,14 +7,12 @@ import type { DOMVisualElementOptions } from './types.js';
 import { VisualElement } from '../VisualElement.svelte.js';
 import type { MotionProps, MotionStyle } from '../../motion/types.js';
 import type { MotionValue } from '../../value/index.js';
-import type { HTMLRenderState } from '../html/types.js';
 import { DOMKeyframesResolver } from './DOMKeyframesResolver.js';
 
 export abstract class DOMVisualElement<
 	Instance extends HTMLElement | SVGElement = HTMLElement,
-	State extends HTMLRenderState = HTMLRenderState,
 	Options extends DOMVisualElementOptions = DOMVisualElementOptions,
-> extends VisualElement<Instance, State, Options> {
+> extends VisualElement<Instance, unknown, Options> {
 	sortInstanceNodePosition(a: Instance, b: Instance): number {
 		/**
 		 * compareDocumentPosition returns a bitmask, by using the bitwise &

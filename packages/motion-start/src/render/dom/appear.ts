@@ -11,7 +11,6 @@ import { mapEasingToNativeEasing, supportedWaapiEasing } from '../../animation/a
 import type { ReducedMotionConfig } from '../../context/MotionConfigContext.svelte.js';
 import type { MotionProps } from '../../motion/types.js';
 import { buildHTMLStyles } from '../html/utils/build-styles.js';
-import { createHtmlRenderState } from '../html/utils/create-render-state.js';
 import { transformAliases, transformPropOrder, transformProps } from '../html/utils/transform.js';
 import type { ResolvedValues } from '../types.js';
 import { type AppearAnimationPayload, appearBootstrapSource } from './appear-bootstrap.js';
@@ -162,10 +161,9 @@ function buildTransform(values: ResolvedValues, keys: string[]) {
  * interpolate smoothly instead of falling back to a discrete animation.
  */
 function buildCssValues(values: ResolvedValues, transformKeys: string[]) {
-	const state = createHtmlRenderState();
-	buildHTMLStyles(state, values);
-	if (transformKeys.length) state.style.transform = buildTransform(values, transformKeys);
-	return { ...state.vars, ...state.style };
+	const { style, vars } = buildHTMLStyles(values);
+	if (transformKeys.length) style.transform = buildTransform(values, transformKeys);
+	return { ...vars, ...style };
 }
 
 function getTransformFrames(

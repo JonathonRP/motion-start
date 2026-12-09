@@ -4,7 +4,6 @@ import { HTMLProjectionNode } from '../../../projection/node/HTMLProjectionNode.
 import { nextFrame } from '../../../test-utils/component-test-utils.js';
 import { motionValue } from '../../../value/index.js';
 import { HTMLVisualElement } from '../HTMLVisualElement.js';
-import { createHtmlRenderState } from '../utils/create-render-state.js';
 import type { MotionProps } from '../../../motion/types.js';
 import type { ResolvedValues } from '../../types.js';
 import type { IProjectionNode } from '../../../projection/node/types.js';
@@ -60,7 +59,7 @@ function createHTMLVisualElement(props: MotionProps = {}, latestValues: Resolved
 			presenceContext: null,
 			reducedMotionConfig: 'never',
 			blockInitialAnimation: false,
-			visualState: { latestValues, renderState: createHtmlRenderState() },
+			visualState: { latestValues },
 		},
 		{ allowProjection: true }
 	);

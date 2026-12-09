@@ -5,9 +5,8 @@ import { useMotionRef } from '../use-motion-ref.svelte.js';
 import type { VisualState } from '../use-visual-state.svelte.js';
 
 function createMocks() {
-	const visualState: VisualState<HTMLElement, Record<string, unknown>> = {
+	const visualState: VisualState<HTMLElement> = {
 		latestValues: {},
-		renderState: {},
 		mount: vi.fn(),
 	};
 	const visualElement = {

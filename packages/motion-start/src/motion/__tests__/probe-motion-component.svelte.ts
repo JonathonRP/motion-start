@@ -72,12 +72,11 @@ const createVisualElement: CreateVisualElement<HTMLElement> = ((
 	return probe.visualElement;
 }) as unknown as CreateVisualElement<HTMLElement>;
 
-const useVisualState = makeUseVisualState<HTMLElement, Record<string, unknown>>({
+const useVisualState = makeUseVisualState<HTMLElement>({
 	scrapeMotionValuesFromProps: () => ({}),
-	createRenderState: () => ({}),
 });
 
-export const ProbeMotion = createRendererMotionComponent<MotionProps, HTMLElement, Record<string, unknown>>({
+export const ProbeMotion = createRendererMotionComponent<MotionProps, HTMLElement>({
 	createVisualElement,
 	useVisualState,
 	useRender: ((_anchor: unknown, props: ProbeRecord['renderProps']) => {

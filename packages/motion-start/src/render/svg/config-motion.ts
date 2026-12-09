@@ -4,15 +4,12 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import type { MotionComponentConfig } from '../../motion/index.svelte.js';
-import type { SVGRenderState } from './types.js';
-import { scrapeMotionValuesFromProps as scrapeSVGProps } from './utils/scrape-motion-values.svelte.js';
 import { makeUseVisualState } from '../../motion/utils/use-visual-state.svelte.js';
-import { createSvgRenderState } from './utils/create-render-state.js';
 import type { ScrapeMotionValuesFromProps } from '../types.js';
+import { scrapeMotionValuesFromProps as scrapeSVGProps } from './utils/scrape-motion-values.svelte.js';
 
-export const svgMotionConfig: Partial<MotionComponentConfig<SVGElement, SVGRenderState>> = {
+export const svgMotionConfig: Partial<MotionComponentConfig<SVGElement>> = {
 	useVisualState: makeUseVisualState({
 		scrapeMotionValuesFromProps: scrapeSVGProps as ScrapeMotionValuesFromProps,
-		createRenderState: createSvgRenderState,
 	}),
-} satisfies Partial<MotionComponentConfig<SVGElement, SVGRenderState>>;
+} satisfies Partial<MotionComponentConfig<SVGElement>>;

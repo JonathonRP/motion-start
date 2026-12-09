@@ -3,49 +3,39 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
+import type { MotionProps } from '../../../motion/types.js';
 import { buildHTMLStyles } from '../../html/utils/build-styles.js';
 import type { ResolvedValues } from '../../types.js';
-import { calcSVGTransformOrigin } from './transform-origin.js';
+import type { SVGDimensions } from '../types.js';
 import { buildSVGPath } from './path.js';
-import type { MotionProps } from '../../../motion/types.js';
-import type { SVGRenderState } from '../types.js';
+import { calcSVGTransformOrigin } from './transform-origin.js';
 
 /**
- * Build SVG visual attrbutes, like cx and style.transform
+ * Build SVG visual attributes, like cx and style.transform
  */
 export function buildSVGAttrs(
-	state: SVGRenderState,
-	{
-		attrX,
-		attrY,
-		attrScale,
-		originX,
-		originY,
-		pathLength,
-		pathSpacing = 1,
-		pathOffset = 0,
-		// This is object creation, which we try to avoid per-frame.
-		...latest
-	}: ResolvedValues,
+	{ attrX, attrY, attrScale, originX, originY, pathLength, pathSpacing = 1, pathOffset = 0, ...latest }: ResolvedValues,
 	isSVGTag: boolean,
-	transformTemplate?: MotionProps['transformTemplate']
-) {
-	buildHTMLStyles(state, latest, transformTemplate);
+	transformTemplate?: MotionProps['transformTemplate'],
+	dimensions?: SVGDimensions
+): { attrs: ResolvedValues; style: ResolvedValues; vars: ResolvedValues } {
+	const { style: htmlStyle, vars } = buildHTMLStyles(latest, transformTemplate);
 
 	/**
 	 * For svg tags we just want to make sure viewBox is animatable and treat all the styles
 	 * as normal HTML tags.
 	 */
 	if (isSVGTag) {
-		if (state.style.viewBox) {
-			state.attrs.viewBox = state.style.viewBox;
+		const attrs: ResolvedValues = {};
+		if (htmlStyle.viewBox) {
+			attrs.viewBox = htmlStyle.viewBox;
 		}
-		return;
+		return { attrs, style: htmlStyle, vars };
 	}
 
-	state.attrs = state.style;
-	state.style = {};
-	const { attrs, style, dimensions } = state;
+	const attrs = htmlStyle;
+	const style: ResolvedValues = {};
+
 	/**
 	 * However, we apply transforms as CSS transforms. So if we detect a transform we take it from attrs
 	 * and copy it into style.
@@ -73,4 +63,6 @@ export function buildSVGAttrs(
 	if (pathLength !== undefined) {
 		buildSVGPath(attrs, pathLength as number, pathSpacing as number, pathOffset as number, false);
 	}
+
+	return { attrs, style, vars };
 }

@@ -16,15 +16,13 @@ let { onmount, ondestroy, onmeasureinit, onrenderinit }: Props = $props();
 let enabled = $state(true);
 let value = $state(0);
 
-const useVisualState = makeUseVisualState<HTMLElement, Record<string, unknown>>({
+const useVisualState = makeUseVisualState<HTMLElement>({
 	scrapeMotionValuesFromProps: () => ({}),
-	createRenderState: () => ({}),
 });
 
 const ProbeMeasureMotion = createRendererMotionComponent<
 	MotionProps & { onmount?: () => void; ondestroy?: () => void; oninit?: () => void },
-	HTMLElement,
-	Record<string, unknown>
+	HTMLElement
 >({
 	useVisualState,
 	useRender: (() => {

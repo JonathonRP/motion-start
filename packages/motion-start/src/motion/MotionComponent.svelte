@@ -2,7 +2,7 @@
 Copyright (c) 2018 Framer B.V. -->
 <svelte:options runes />
 
-<script lang="ts" generics="Props extends {}, Instance, RenderState">
+<script lang="ts" generics="Props extends {}, Instance, RenderState = unknown">
 import { untrack } from 'svelte';
 import { optimizedAppearDataAttribute } from '../animation/optimized-appear/data-id.js';
 import { useLayoutGroupContext } from '../context/LayoutGroupContext.svelte.js';

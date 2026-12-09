@@ -12,9 +12,7 @@ import { usePresenceContext } from '../../context/PresenceContext.svelte.js';
 import type { RenderComponent } from '../../motion/features/types.js';
 import { isBrowser } from '../../utils/is-browser.js';
 import { isMotionValue } from '../../value/utils/is-motion-value.js';
-import type { HTMLRenderState } from '../html/types.js';
 import { useHTMLProps } from '../html/use-props.svelte.js';
-import type { SVGRenderState } from '../svg/types.js';
 import { useSvgProps } from '../svg/use-props.svelte.js';
 import { createAppearBootstrap } from './appear.js';
 import { flushPendingMotionExitLayout, motionEnterIntro, motionExitOutro } from './motion-outro.js';
@@ -22,7 +20,7 @@ import { camelToDash } from './utils/camel-to-dash.js';
 import { filterProps } from './utils/filter-props.js';
 import { isSVGComponent } from './utils/is-svg-component.js';
 
-type Props = Parameters<RenderComponent<HTMLElement | SVGElement, HTMLRenderState | SVGRenderState>>[1];
+type Props = Parameters<RenderComponent<HTMLElement | SVGElement>>[1];
 
 let {
 	Component,

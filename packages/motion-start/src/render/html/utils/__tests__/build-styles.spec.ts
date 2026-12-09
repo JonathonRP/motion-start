@@ -3,8 +3,6 @@ import { describe, test, expect } from 'vitest';
 import { buildHTMLStyles } from '../build-styles.js';
 import type { DOMVisualElementOptions } from '../../../dom/types.js';
 import type { ResolvedValues } from '../../../types.js';
-import type { TransformOrigin } from '../../types.js';
-import { createHtmlRenderState } from '../create-render-state.js';
 
 describe('buildHTMLStyles', () => {
 	test('Builds basic styles', () => {
@@ -80,8 +78,7 @@ describe('buildHTMLStyles', () => {
 		build(latest, {
 			style,
 			config: {
-				transformTemplate: ({ x }: any, gen: any) =>
-					`translateY(${parseFloat(x as string) * 2}) ${gen}`,
+				transformTemplate: ({ x }: any, gen: any) => `translateY(${parseFloat(x as string) * 2}) ${gen}`,
 			},
 		});
 
@@ -94,31 +91,13 @@ describe('buildHTMLStyles', () => {
 interface BuildProps {
 	style: ResolvedValues;
 	vars: ResolvedValues;
-	transform: ResolvedValues;
-	transformOrigin: TransformOrigin;
 	config: DOMVisualElementOptions & { transformTemplate?: any };
 }
 
-function build(
-	latest: ResolvedValues,
-	{
-		style = {},
-		vars = {},
-		transform = {},
-		transformOrigin = {},
-		config = {},
-	}: Partial<BuildProps> = {}
-) {
-	const state = createHtmlRenderState();
-	// Merge provided overrides
-	Object.assign(state.style, style);
-	Object.assign(state.vars, vars);
-	Object.assign(state.transform, transform);
-	Object.assign(state.transformOrigin, transformOrigin);
-
-	buildHTMLStyles(state, latest, config.transformTemplate);
+function build(latest: ResolvedValues, { style = {}, vars = {}, config = {} }: Partial<BuildProps> = {}) {
+	const result = buildHTMLStyles(latest, config.transformTemplate);
 
 	// Copy results back to the passed-in objects
-	Object.assign(style, state.style);
-	Object.assign(vars, state.vars);
+	Object.assign(style, result.style);
+	Object.assign(vars, result.vars);
 }

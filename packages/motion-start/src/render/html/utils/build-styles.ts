@@ -4,19 +4,18 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import type { MotionProps } from '../../../motion/types.js';
-import type { HTMLRenderState } from '../types.js';
+import { buildTransformOrigin, formatStyleValue, isOriginKey } from '../../dom/dirty-slots.js';
+import { isCSSVariableName } from '../../dom/utils/is-css-variable.js';
 import type { ResolvedValues } from '../../types.js';
 import { buildTransform } from './build-transform.js';
-import { isCSSVariableName } from '../../dom/utils/is-css-variable.js';
 import { transformProps } from './transform.js';
-import { buildTransformOrigin, formatStyleValue } from '../../dom/dirty-slots.js';
 
 export function buildHTMLStyles(
-	state: HTMLRenderState,
 	latestValues: ResolvedValues,
 	transformTemplate?: MotionProps['transformTemplate']
-) {
-	const { style, vars, transformOrigin } = state;
+): { style: ResolvedValues; vars: ResolvedValues } {
+	const style: ResolvedValues = {};
+	const vars: ResolvedValues = {};
 
 	// Track whether we encounter any transform or transformOrigin values.
 	let hasTransform = false;
@@ -34,34 +33,19 @@ export function buildHTMLStyles(
 		if (transformProps.has(key)) {
 			// If this is a transform, flag to enable further transform processing
 			hasTransform = true;
-			continue;
 		} else if (isCSSVariableName(key)) {
 			vars[key] = value;
-			continue;
+		} else if (isOriginKey(key)) {
+			// If this is a transform origin, flag and enable further transform-origin processing
+			hasTransformOrigin = true;
 		} else {
 			// Convert the value to its default value type, ie 0 -> "0px"
-			const valueAsType = formatStyleValue(key, value);
-
-			if (key.startsWith('origin')) {
-				// If this is a transform origin, flag and enable further transform-origin processing
-				hasTransformOrigin = true;
-				transformOrigin[key as keyof typeof transformOrigin] = valueAsType;
-			} else {
-				style[key] = valueAsType;
-			}
+			style[key] = formatStyleValue(key, value);
 		}
 	}
 
-	if (!latestValues.transform) {
-		if (hasTransform || transformTemplate) {
-			style.transform = buildTransform(latestValues, state.transform, transformTemplate);
-		} else if (style.transform) {
-			/**
-			 * If we have previously created a transform but currently don't have any,
-			 * reset transform style to none.
-			 */
-			style.transform = 'none';
-		}
+	if (!latestValues.transform && (hasTransform || transformTemplate)) {
+		style.transform = buildTransform(latestValues, {}, transformTemplate);
 	}
 
 	/**
@@ -71,4 +55,6 @@ export function buildHTMLStyles(
 	if (hasTransformOrigin) {
 		style.transformOrigin = buildTransformOrigin(latestValues);
 	}
+
+	return { style, vars };
 }
