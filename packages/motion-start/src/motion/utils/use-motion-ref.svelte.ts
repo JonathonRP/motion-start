@@ -12,7 +12,7 @@ import type { Ref, RefCallBack } from '../../utils/safe-react-types.js';
  * Creates a ref function that, when called, hydrates the provided
  * external ref and VisualElement.
  */
-export function useMotionRef<Instance, RenderState>(
+export function useMotionRef<Instance, RenderState = unknown>(
 	visualState: VisualState<Instance, RenderState>,
 	visualElement?: VisualElement<Instance> | null,
 	externalRef?: Ref<Instance>

@@ -15,24 +15,24 @@ import { resolveVariantFromProps } from '../../render/utils/resolve-variants.js'
 import { resolveMotionValue } from '../../value/utils/resolve-motion-value.js';
 import type { MotionProps } from '../types.js';
 
-export interface VisualState<Instance, RenderState> {
-	renderState: RenderState;
+export interface VisualState<Instance, RenderState = unknown> {
+	renderState?: RenderState;
 	latestValues: ResolvedValues;
 	mount?: (instance: Instance) => void;
 }
-export interface UseVisualStateConfig<Instance, RenderState> {
+export interface UseVisualStateConfig<Instance, RenderState = unknown> {
 	scrapeMotionValuesFromProps: ScrapeMotionValuesFromProps;
-	createRenderState: () => RenderState;
+	createRenderState?: () => RenderState;
 	onMount?: (props: MotionProps, instance: Instance, visualState: VisualState<Instance, RenderState>) => void;
 }
-export type makeUseVisualState = <I, RS>(config: UseVisualStateConfig<I, RS>) => UseVisualState<I, RS>;
+export type makeUseVisualState = <I, RS = unknown>(config: UseVisualStateConfig<I, RS>) => UseVisualState<I, RS>;
 
-export type UseVisualState<Instance, RenderState> = (
+export type UseVisualState<Instance, RenderState = unknown> = (
 	props: () => MotionProps,
 	isStatic: () => boolean
 ) => VisualState<Instance, RenderState>;
 
-function makeState<I, RS>(
+function makeState<I, RS = unknown>(
 	{ scrapeMotionValuesFromProps, createRenderState, onMount }: UseVisualStateConfig<I, RS>,
 	props: MotionProps,
 	context: MotionContext,
@@ -40,8 +40,11 @@ function makeState<I, RS>(
 ) {
 	const state: VisualState<I, RS> = {
 		latestValues: makeLatestValues(props, context, presenceContext, scrapeMotionValuesFromProps),
-		renderState: createRenderState(),
 	};
+
+	if (createRenderState) {
+		state.renderState = createRenderState();
+	}
 
 	if (onMount) {
 		state.mount = (instance: I) => onMount(props, instance, state);
@@ -51,7 +54,7 @@ function makeState<I, RS>(
 }
 
 export const makeUseVisualState =
-	<I, RS>(config: UseVisualStateConfig<I, RS>): UseVisualState<I, RS> =>
+	<I, RS = unknown>(config: UseVisualStateConfig<I, RS>): UseVisualState<I, RS> =>
 	(props: () => MotionProps, isStatic: () => boolean): VisualState<I, RS> => {
 		const context = useMotionContext();
 		const presenceContext = usePresenceContext();

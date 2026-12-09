@@ -3,7 +3,6 @@ import type { ResolvedValues } from '../../types.js';
 import type { MotionProps, MotionStyle } from '../../../motion/types.js';
 import { createBox } from '../../../projection/geometry/models.js';
 import { VisualElement } from '../../VisualElement.svelte.js';
-import { createHtmlRenderState } from '../../html/utils/create-render-state.js';
 
 export class StateVisualElement extends VisualElement<ResolvedValues, {}, { initialState: ResolvedValues }> {
 	type = 'state';

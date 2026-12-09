@@ -9,25 +9,15 @@ import { HTMLVisualElement } from '../../render/html/HTMLVisualElement.js';
 import { visualElementStore } from '../../render/store.js';
 import { ObjectVisualElement } from '../../render/object/ObjectVisualElement.js';
 import type { VisualElementOptions } from '../../render/types.js';
-import type { SVGRenderState } from '../../render/svg/types.js';
-import type { HTMLRenderState } from '../../render/html/types.js';
 
 export function createDOMVisualElement(element: HTMLElement | SVGElement) {
 	const options = {
 		presenceContext: null,
 		props: {},
 		visualState: {
-			renderState: {
-				transform: {},
-				transformOrigin: {},
-				transformKeys: [],
-				style: {},
-				vars: {},
-				attrs: {},
-			},
 			latestValues: {},
 		},
-	} satisfies VisualElementOptions<SVGElement | HTMLElement, SVGRenderState | HTMLRenderState>;
+	} satisfies VisualElementOptions<SVGElement | HTMLElement>;
 	const node = isSVGElement(element) ? new SVGVisualElement(options) : new HTMLVisualElement(options);
 
 	node.mount(element as any);
@@ -40,9 +30,6 @@ export function createObjectVisualElement(subject: Object) {
 		presenceContext: null,
 		props: {},
 		visualState: {
-			renderState: {
-				output: {},
-			},
 			latestValues: {},
 		},
 	};

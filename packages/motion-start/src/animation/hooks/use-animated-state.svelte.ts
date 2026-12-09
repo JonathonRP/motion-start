@@ -16,7 +16,7 @@ interface AnimatedStateOptions {
 
 const createObject = () => ({});
 
-class StateVisualElement extends VisualElement<ResolvedValues, Record<string, never>, AnimatedStateOptions> {
+class StateVisualElement extends VisualElement<ResolvedValues, unknown, AnimatedStateOptions> {
 	type = 'state';
 	measureInstanceViewportBox = createBox;
 	resetTransform() {
@@ -47,9 +47,8 @@ class StateVisualElement extends VisualElement<ResolvedValues, Record<string, ne
 	}
 }
 
-const useVisualState = makeUseVisualState({
+const useVisualState = makeUseVisualState<ResolvedValues>({
 	scrapeMotionValuesFromProps: createObject,
-	createRenderState: createObject,
 });
 
 /**

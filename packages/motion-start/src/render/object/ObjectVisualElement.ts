@@ -4,18 +4,13 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import { createBox } from '../../projection/geometry/models.js';
-import type { ResolvedValues } from '../types.js';
 import { VisualElement } from '../VisualElement.svelte.js';
-
-interface ObjectRenderState {
-	output: ResolvedValues;
-}
 
 function isObjectKey(key: string, object: Object): key is keyof Object {
 	return key in object;
 }
 
-export class ObjectVisualElement extends VisualElement<Object, ObjectRenderState> {
+export class ObjectVisualElement extends VisualElement<Object> {
 	type = 'object';
 
 	readValueFromInstance(instance: Object, key: string) {

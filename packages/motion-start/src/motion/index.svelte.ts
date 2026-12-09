@@ -16,7 +16,7 @@ import type { MotionProps } from './types.js';
 import { motionComponentSymbol } from './utils/symbol.js';
 import type { UseVisualState } from './utils/use-visual-state.svelte.js';
 
-export interface MotionComponentConfig<Instance, RenderState> {
+export interface MotionComponentConfig<Instance, RenderState = unknown> {
 	preloadedFeatures?: FeatureBundle;
 	createVisualElement?: CreateVisualElement<Instance>;
 	useRender: RenderComponent<Instance, RenderState>;
@@ -40,7 +40,7 @@ export type MotionComponentProps<Props> = {
  *
  * @internal
  */
-export const createRendererMotionComponent = <Props extends {}, Instance, RenderState>(
+export const createRendererMotionComponent = <Props extends {}, Instance, RenderState = unknown>(
 	config: MotionComponentConfig<Instance, RenderState>
 ) => {
 	config.preloadedFeatures && loadFeatures(config.preloadedFeatures);

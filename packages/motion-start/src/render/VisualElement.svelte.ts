@@ -42,8 +42,6 @@ import { complex } from '../value/types/complex/index.js';
 import { getAnimatableNone } from './dom/value-types/animatable-none.js';
 import { createBox } from '../projection/geometry/models.js';
 import { time } from '../frameloop/sync-time.js';
-import type { HTMLRenderState } from './html/types.js';
-import type { SVGRenderState } from './svg/types.js';
 
 const propEventHandlers = [
 	'AnimationStart',
@@ -121,7 +119,7 @@ type ExtractFeature<T extends FeatureDefinitions[keyof FeatureDefinitions]> =
  */
 export abstract class VisualElement<
 	Instance extends HTMLElement | SVGElement | unknown,
-	RenderState = Instance extends HTMLElement ? HTMLRenderState : Instance extends SVGElement ? SVGRenderState : unknown,
+	RenderState = unknown,
 	Options extends {} = {},
 > {
 	/**
@@ -209,11 +207,6 @@ export abstract class VisualElement<
 	 * The depth of this VisualElement within the overall VisualElement tree.
 	 */
 	depth: number;
-
-	/**
-	 * The current render state of this VisualElement. Defined by inherting VisualElements.
-	 */
-	renderState: RenderState;
 
 	/**
 	 * An object containing the latest static values for each of this VisualElement's
@@ -379,11 +372,10 @@ export abstract class VisualElement<
 		}: VisualElementOptions<Instance, RenderState>,
 		options: Options = {} as any
 	) {
-		const { latestValues, renderState } = visualState;
+		const { latestValues } = visualState;
 		this.latestValues = latestValues;
 		this.baseTarget = { ...latestValues };
 		this.initialValues = props.initial ? { ...latestValues } : {};
-		this.renderState = renderState;
 		this.parent = parent;
 		this.props = props;
 		this.presenceContext = presenceContext;

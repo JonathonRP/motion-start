@@ -65,8 +65,8 @@ function createVisualElement(props: MotionProps = {}, latestValues: ResolvedValu
 			presenceContext: null,
 			reducedMotionConfig: 'never',
 			blockInitialAnimation: false,
-			visualState: { latestValues, renderState: {} },
-		} as VisualElementOptions<HTMLElement, {}>,
+			visualState: { latestValues },
+		} as VisualElementOptions<HTMLElement>,
 		{}
 	);
 }

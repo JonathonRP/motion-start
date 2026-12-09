@@ -3,7 +3,6 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
-import type { HTMLRenderState } from './types.js';
 import type { DOMVisualElementOptions } from '../dom/types.js';
 import { isCSSVariableName } from '../dom/utils/is-css-variable.js';
 import { transformProps } from './utils/transform.js';
@@ -32,7 +31,7 @@ export function getComputedStyle(element: HTMLElement) {
 	return window.getComputedStyle(element);
 }
 
-export class HTMLVisualElement extends DOMVisualElement<HTMLElement, HTMLRenderState, DOMVisualElementOptions> {
+export class HTMLVisualElement extends DOMVisualElement<HTMLElement, DOMVisualElementOptions> {
 	type = 'html';
 
 	private hasRenderedTransform = false;

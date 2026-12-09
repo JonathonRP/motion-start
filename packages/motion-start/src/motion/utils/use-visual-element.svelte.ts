@@ -18,7 +18,7 @@ import { isRefObject } from '../../utils/is-ref-object.js';
 import type { MotionProps } from '../types.js';
 import type { VisualState } from './use-visual-state.svelte.js';
 
-export function useVisualElement<Instance, RenderState>(
+export function useVisualElement<Instance, RenderState = unknown>(
 	Component: string | Component<any>,
 	visualState: () => VisualState<Instance, RenderState>,
 	props: () => MotionProps,

@@ -7,7 +7,6 @@ import type { MotionProps } from '../../../motion/types.js';
 import { getValueAsType } from '../../dom/value-types/get-as-type.js';
 import { numberValueTypes } from '../../dom/value-types/number.js';
 import type { ResolvedValues } from '../../types.js';
-import type { HTMLRenderState } from '../types.js';
 import { transformAliases, transformPropOrder } from './transform.js';
 
 const numTransforms = transformPropOrder.length;
@@ -20,7 +19,7 @@ const numTransforms = transformPropOrder.length;
  */
 export function buildTransform(
 	latestValues: ResolvedValues,
-	transform: HTMLRenderState['transform'],
+	transform: ResolvedValues = {},
 	transformTemplate?: MotionProps['transformTemplate']
 ) {
 	// The transform string we're going to build into.
