@@ -2,6 +2,7 @@
 
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import { serializeServerStyle } from '../utils/serialize-server-style.js';
 import MotionAttachmentSsrFixture from './MotionAttachmentSsrFixture.svelte';
 
 function parseStyleAttribute(style: string) {
@@ -71,6 +72,12 @@ describe('motionProps / attachMotion SSR', () => {
 		const styleAttr = getStyleAttribute(tag);
 
 		expect(styleAttr).toContain('background-image: url(&quot;icon\\2e svg&quot;);');
+
+		const longRun = `${'\\'.repeat(16_000)}x`;
+		const start = performance.now();
+		const serialized = serializeServerStyle({ content: longRun });
+		expect(performance.now() - start).toBeLessThan(100);
+		expect(serialized).toBe(`content: ${longRun};`);
 	});
 
 	it('merges preset defaults and nested style overrides during SSR', () => {

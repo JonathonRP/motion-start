@@ -6,6 +6,7 @@ import {
 	attachMotion,
 	createMotionPreset,
 	LayoutGroup,
+	motion,
 	motionEnter,
 	motionExit,
 	motionProps,
@@ -18,6 +19,8 @@ let {
 	getterX = 0,
 	enabled = true,
 	dynamicLayout = false,
+	dragLayout = false,
+	nestedChildLayout = false,
 	showPresenceItem = true,
 	showStandaloneExit = true,
 	onHoverStart,
@@ -31,6 +34,8 @@ let {
 	getterX?: number;
 	enabled?: boolean;
 	dynamicLayout?: boolean;
+	dragLayout?: boolean;
+	nestedChildLayout?: boolean;
 	showPresenceItem?: boolean;
 	showStandaloneExit?: boolean;
 	onHoverStart?: () => void;
@@ -176,6 +181,32 @@ const cardPreset = createMotionPreset({
 	>
 		dynamic layout
 	</div>
+	<div
+		data-testid="drag-to-layout-box"
+		{@attach attachMotion(() => ({
+			drag: true,
+			layout: dragLayout,
+		}))}
+	>
+		drag to layout
+	</div>
+	<motion.div data-testid="nested-wrapper-a" layout>
+		<div
+			data-testid="nested-parent-b"
+			{@attach attachMotion({
+				layout: true,
+			})}
+		>
+			<div
+				data-testid="nested-child-c"
+				{@attach attachMotion(() => ({
+					layout: nestedChildLayout,
+				}))}
+			>
+				nested child
+			</div>
+		</div>
+	</motion.div>
 </LayoutGroup>
 
 <div

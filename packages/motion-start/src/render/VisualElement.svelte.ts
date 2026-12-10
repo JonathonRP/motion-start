@@ -79,7 +79,7 @@ function setProjectionParent(projection: IProjectionNode<unknown>, parent: IProj
 	projection.depth = parent ? parent.depth + 1 : 0;
 }
 
-function syncProjectionParentWithDom(projection: IProjectionNode<unknown>, instance: unknown) {
+export function syncProjectionParentWithDom(projection: IProjectionNode<unknown>, instance: unknown) {
 	/**
 	 * Upstream constructs portal projection nodes without their React-tree
 	 * parent, which attaches them to the document projection root. The Svelte

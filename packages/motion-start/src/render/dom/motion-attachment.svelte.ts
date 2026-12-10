@@ -35,7 +35,7 @@ import { useSvgProps } from '../svg/use-props.svelte.js';
 import { camelCaseAttributes } from '../svg/utils/camel-case-attrs.js';
 import { scrapeMotionValuesFromProps as scrapeSVGMotionValues } from '../svg/utils/scrape-motion-values.svelte.js';
 import type { CreateVisualElement, ResolvedValues, ScrapeMotionValuesFromProps } from '../types.js';
-import type { VisualElement } from '../VisualElement.svelte.js';
+import { syncProjectionParentWithDom, type VisualElement } from '../VisualElement.svelte.js';
 import { createDomVisualElement } from './create-visual-element.js';
 import { domMax } from './features-max.js';
 import { flushPendingMotionExitLayout, motionEnterIntro, motionExitOutro } from './motion-outro.js';
@@ -376,6 +376,7 @@ class AttachedMotionState {
 
 	private initializeMountedProjection(projection: IProjectionNode<unknown>) {
 		if (!projection.instance && this.visualElement.current) {
+			syncProjectionParentWithDom(projection, this.node);
 			projection.mount(this.node);
 		}
 		if (this.ambient.layoutGroup?.group) {
@@ -602,6 +603,9 @@ class AttachedMotionState {
 			projection.willUpdate();
 		}
 
+		const prevHasLayout = Boolean(this.currentProps.layout || this.currentProps.layoutId);
+		const nextHasLayout = Boolean(nextProps.layout || nextProps.layoutId);
+
 		this.prevLayoutDependency = nextLayoutDependency;
 		this.currentOptions = nextOptions;
 		this.currentProps = nextProps;
@@ -620,7 +624,7 @@ class AttachedMotionState {
 		const presenceSnapshot = this.ambient.presenceContext ? { ...this.ambient.presenceContext } : null;
 		this.visualElement.update(nextProps, presenceSnapshot);
 		const createdProjection = this.ensureProjectionNode(nextProps);
-		if (createdProjection && this.visualElement.projection) {
+		if (this.visualElement.projection && (createdProjection || (!prevHasLayout && nextHasLayout))) {
 			this.initializeMountedProjection(this.visualElement.projection);
 		}
 		this.visualElement.updateFeatures();

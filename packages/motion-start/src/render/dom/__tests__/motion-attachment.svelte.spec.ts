@@ -251,9 +251,11 @@ describe('attachMotion / motionProps / createMotionPreset / motionExit client li
 		expect(Number(standaloneVe?.getValue('opacity')?.get())).toBe(0);
 	});
 
-	it('mounts dynamically enabled projections and syncs disabled layout options', async () => {
+	it('mounts dynamically enabled projections, registers layout listeners on drag projections, and reconciles DOM projection parents', async () => {
 		const state = $state({
 			dynamicLayout: false,
+			dragLayout: false,
+			nestedChildLayout: false,
 		});
 
 		instance = mount(MotionAttachmentClientFixture, {
@@ -261,6 +263,12 @@ describe('attachMotion / motionProps / createMotionPreset / motionExit client li
 			props: {
 				get dynamicLayout() {
 					return state.dynamicLayout;
+				},
+				get dragLayout() {
+					return state.dragLayout;
+				},
+				get nestedChildLayout() {
+					return state.nestedChildLayout;
 				},
 			},
 		});
@@ -278,12 +286,78 @@ describe('attachMotion / motionProps / createMotionPreset / motionExit client li
 		expect(dynamicVe?.projection).toBeDefined();
 		expect(dynamicVe?.projection?.instance).toBe(dynamicEl);
 		expect(dynamicVe?.projection?.options.layout).toBe(true);
+		expect(dynamicVe?.projection?.hasListeners('didUpdate')).toBe(true);
 
 		state.dynamicLayout = false;
 		flushSync();
 		await tick();
 
 		expect(dynamicVe?.projection?.options.layout).toBe(false);
+
+		// Existing drag-only projection registers its layout didUpdate listener when layout becomes true
+		const dragEl = document.querySelector('[data-testid="drag-to-layout-box"]') as HTMLDivElement;
+		const dragVe = visualElementStore.get(dragEl);
+		const existingDragProjection = dragVe?.projection;
+		expect(existingDragProjection).toBeDefined();
+		if (!existingDragProjection) {
+			throw new Error('Expected existing drag projection');
+		}
+
+		const startAnimationSpy = vi.spyOn(existingDragProjection, 'startAnimation');
+		const identityDelta = {
+			x: { translate: 0, scale: 1, origin: 0.5, originPoint: 0 },
+			y: { translate: 0, scale: 1, origin: 0.5, originPoint: 0 },
+		};
+		existingDragProjection.notifyListeners('didUpdate', {
+			delta: identityDelta,
+			hasLayoutChanged: true,
+			hasRelativeTargetChanged: false,
+			layout: { x: { min: 0, max: 100 }, y: { min: 0, max: 50 } },
+		});
+		expect(startAnimationSpy).not.toHaveBeenCalled();
+
+		state.dragLayout = true;
+		flushSync();
+		await tick();
+
+		expect(dragVe?.projection).toBe(existingDragProjection);
+		expect(dragVe?.projection?.options.layout).toBe(true);
+		existingDragProjection.notifyListeners('didUpdate', {
+			delta: identityDelta,
+			hasLayoutChanged: true,
+			hasRelativeTargetChanged: false,
+			layout: { x: { min: 0, max: 100 }, y: { min: 0, max: 50 } },
+		});
+		expect(startAnimationSpy).toHaveBeenCalledTimes(1);
+
+		state.dragLayout = false;
+		flushSync();
+		await tick();
+
+		startAnimationSpy.mockClear();
+		existingDragProjection.notifyListeners('didUpdate', {
+			delta: identityDelta,
+			hasLayoutChanged: true,
+			hasRelativeTargetChanged: false,
+			layout: { x: { min: 10, max: 110 }, y: { min: 0, max: 50 } },
+		});
+		expect(startAnimationSpy).not.toHaveBeenCalled();
+		startAnimationSpy.mockRestore();
+
+		// Dynamically mounted child projection reconciles its parent to the closest projecting DOM ancestor B (not MotionContext A)
+		const parentBEl = document.querySelector('[data-testid="nested-parent-b"]') as HTMLDivElement;
+		const childCEl = document.querySelector('[data-testid="nested-child-c"]') as HTMLDivElement;
+		const parentBVe = visualElementStore.get(parentBEl);
+		const childCVe = visualElementStore.get(childCEl);
+		expect(parentBVe?.projection).toBeDefined();
+		expect(childCVe?.projection).toBeUndefined();
+
+		state.nestedChildLayout = true;
+		flushSync();
+		await tick();
+
+		expect(childCVe?.projection).toBeDefined();
+		expect(childCVe?.projection?.parent).toBe(parentBVe?.projection);
 	});
 
 	it('hydrates server-rendered motionProps markup and animates to target values', async () => {
