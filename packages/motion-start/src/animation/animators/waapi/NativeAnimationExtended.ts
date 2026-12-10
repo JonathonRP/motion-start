@@ -153,7 +153,23 @@ export class NativeAnimationExtended<T extends string | number = any> extends Na
 		if (hasBrowserOnlyColors(keyframes)) {
 			if (isGenerator(type) || type === 'spring') {
 				if (supportsLinearEasing()) {
-					const generatorOptions = createGeneratorEasing(options, 100, isGenerator(type) ? type : spring);
+					const generator = isGenerator(type) ? type : spring;
+					const generatorOptions = createGeneratorEasing(
+						generator === spring
+							? {
+									stiffness: options.stiffness,
+									damping: options.damping,
+									mass: options.mass,
+									bounce: options.bounce,
+									duration: options.duration,
+									velocity: options.velocity,
+									restSpeed: options.restSpeed,
+									restDelta: options.restDelta,
+								}
+							: options,
+						100,
+						generator
+					);
 					ease = generatorOptions.ease;
 					duration = secondsToMilliseconds(generatorOptions.duration);
 				} else {

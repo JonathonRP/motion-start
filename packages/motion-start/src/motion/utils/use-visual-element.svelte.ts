@@ -112,6 +112,9 @@ export function useVisualElement<Instance, RenderState = unknown>(
 		const element = visualElement;
 		if (!element) return;
 		const shouldHandoff = wantsHandoff;
+		if (shouldHandoff) {
+			wantsHandoff = false;
+		}
 
 		isMounted = true;
 		if (typeof window !== 'undefined') {
@@ -122,29 +125,19 @@ export function useVisualElement<Instance, RenderState = unknown>(
 			element.updateFeatures();
 			microtask.render(element.render);
 
-			if (shouldHandoff && element.animationState) {
-				animateChanges(element, () => {
-					if (typeof window !== 'undefined') {
-						window.MotionHandoffMarkAsComplete?.(optimisedAppearId);
-					}
-				});
+			if (element.animationState) {
+				animateChanges(
+					element,
+					shouldHandoff
+						? () => {
+								if (typeof window !== 'undefined') {
+									window.MotionHandoffMarkAsComplete?.(optimisedAppearId);
+								}
+							}
+						: undefined
+				);
 			}
 		});
-	});
-
-	watch.pre([() => visualElement, () => commitVersion], () => {
-		const element = visualElement;
-		if (!element) return;
-		const shouldHandoff = wantsHandoff;
-
-		tick().then(() => {
-			if (!shouldHandoff && element.animationState) {
-				animateChanges(element);
-			}
-		});
-		if (shouldHandoff) {
-			wantsHandoff = false;
-		}
 	});
 
 	return () => visualElement;

@@ -3,13 +3,13 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
+import type { HTMLAttributes } from 'svelte/elements';
+import type { MotionProps } from '../../motion/types.js';
 import { isForcedMotionValue } from '../../motion/utils/is-forced-motion-value.js';
 import type { MotionValue } from '../../value/index.js';
 import { isMotionValue } from '../../value/utils/is-motion-value.js';
-import type { MotionProps } from '../../motion/types.js';
 import type { ResolvedValues } from '../types.js';
 import { buildHTMLStyles } from './utils/build-styles.js';
-import type { HTMLAttributes } from 'svelte/elements';
 
 type HTMLProps = Omit<HTMLAttributes<HTMLElement>, keyof MotionProps> & MotionProps;
 
@@ -25,22 +25,19 @@ export function copyRawValuesOnly(
 	}
 }
 
-function buildInitialMotionValues({ transformTemplate }: MotionProps, visualState: ResolvedValues) {
-	const { style, vars } = buildHTMLStyles(visualState, transformTemplate);
-
-	return Object.assign({}, vars, style);
-}
-
 function useStyle(props: MotionProps, visualState: ResolvedValues): ResolvedValues {
-	const styleProp = props.style || {};
-	const style = {};
+	const styleProp = props.style;
+	const style: ResolvedValues = {};
 
 	/**
 	 * Copy non-Motion Values straight into style
 	 */
-	copyRawValuesOnly(style, styleProp as any, props);
+	if (styleProp) {
+		copyRawValuesOnly(style, styleProp as any, props);
+	}
 
-	Object.assign(style, buildInitialMotionValues(props, visualState));
+	const { style: motionStyle, vars } = buildHTMLStyles(visualState, props.transformTemplate);
+	Object.assign(style, vars, motionStyle);
 
 	return style;
 }
@@ -48,10 +45,12 @@ function useStyle(props: MotionProps, visualState: ResolvedValues): ResolvedValu
 export function useHTMLProps(props: () => HTMLProps, visualState: () => ResolvedValues) {
 	// The `any` isn't ideal but it is the type of createElement props argument
 	return () => {
+		const currentProps = props();
+		const currentVisualState = visualState();
 		const htmlProps: { draggable?: boolean; tabIndex?: number; style?: ResolvedValues } = {};
-		const style = useStyle(props(), visualState());
+		const style = useStyle(currentProps, currentVisualState);
 
-		if (props().drag && props().dragListener !== false) {
+		if (currentProps.drag && currentProps.dragListener !== false) {
 			// Disable the ghost element when a user drags
 			htmlProps.draggable = false;
 
@@ -59,10 +58,13 @@ export function useHTMLProps(props: () => HTMLProps, visualState: () => Resolved
 			style.userSelect = style.WebkitUserSelect = style.WebkitTouchCallout = 'none';
 
 			// Disable scrolling on the draggable direction
-			style.touchAction = props().drag === true ? 'none' : `pan-${props().drag === 'x' ? 'y' : 'x'}`;
+			style.touchAction = currentProps.drag === true ? 'none' : `pan-${currentProps.drag === 'x' ? 'y' : 'x'}`;
 		}
 
-		if (props().tabindex === undefined && (props().onTap || props().onTapStart || props().whileTap)) {
+		if (
+			currentProps.tabindex === undefined &&
+			(currentProps.onTap || currentProps.onTapStart || currentProps.whileTap)
+		) {
 			htmlProps.tabIndex = 0;
 		}
 
