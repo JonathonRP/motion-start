@@ -420,6 +420,8 @@ export function createProjectionNode<I = unknown>({
 			return this.eventHandlers.has(name);
 		}
 
+		removeLayoutAnimationListener?: VoidFunction;
+
 		/**
 		 * Lifecycles
 		 */
@@ -464,99 +466,114 @@ export function createProjectionNode<I = unknown>({
 				this.root.registerSharedNode(layoutId, this);
 			}
 
-			// Only register the handler if it requires layout animation
-			if (this.options.animate !== false && visualElement && (layoutId || layout)) {
-				this.addEventListener(
-					'didUpdate',
-					({ delta, hasLayoutChanged, hasRelativeTargetChanged, layout: newLayout }: LayoutUpdateData) => {
-						if (this.isTreeAnimationBlocked()) {
-							this.target = undefined;
-							this.relativeTarget = undefined;
-							return;
-						}
+			this.syncLayoutAnimationListener();
+		}
 
-						// TODO: Check here if an animation exists
-						const layoutTransition =
-							this.options.transition || visualElement.getDefaultTransition() || defaultLayoutTransition;
-
-						const { onLayoutAnimationStart, onLayoutAnimationComplete } = visualElement.getProps();
-
-						/**
-						 * The target layout of the element might stay the same,
-						 * but its position relative to its parent has changed.
-						 */
-						const targetChanged =
-							!this.targetLayout || !boxEqualsRounded(this.targetLayout, newLayout) || hasRelativeTargetChanged;
-
-						/**
-						 * If the layout hasn't seemed to have changed, it might be that the
-						 * element is visually in the same place in the document but its position
-						 * relative to its parent has indeed changed. So here we check for that.
-						 */
-						const hasOnlyRelativeTargetChanged = !hasLayoutChanged && hasRelativeTargetChanged;
-
-						if (
-							this.options.layoutRoot ||
-							(this.resumeFrom && this.resumeFrom.instance) ||
-							hasOnlyRelativeTargetChanged ||
-							(hasLayoutChanged && (targetChanged || !this.currentAnimation))
-						) {
-							if (this.resumeFrom) {
-								this.resumingFrom = this.resumeFrom;
-								this.resumingFrom.resumingFrom = undefined;
-							}
-
-							this.setAnimationOrigin(delta, hasOnlyRelativeTargetChanged);
-
-							const animationOptions = {
-								...getValueTransition(layoutTransition, 'layout'),
-								onPlay: onLayoutAnimationStart,
-								onComplete: onLayoutAnimationComplete,
-							};
-
-							if (visualElement.shouldReduceMotion || this.options.layoutRoot) {
-								animationOptions.delay = 0;
-								animationOptions.type = false;
-							}
-
-							this.startAnimation(animationOptions);
-						} else {
-							/**
-							 * If the layout hasn't changed and we have an animation that hasn't started yet,
-							 * finish it immediately. Otherwise it will be animating from a location
-							 * that was probably never commited to screen and look like a jumpy box.
-							 */
-
-							/**
-							 * Svelte commits more often than React renders, so a layout
-							 * animation set up by one commit can be followed by another
-							 * projection pass a frame or two later that sees no further
-							 * layout change. An animation that has started but not yet
-							 * advanced a single frame was set up against exactly the
-							 * layout this pass is looking at, so it is not the stale,
-							 * never-committed animation this guard exists to clean up -
-							 * finishing it would snap the element to its destination.
-							 *
-							 * Keep upstream's `!hasLayoutChanged` guard too. A changed
-							 * layout with the same target belongs to the active animation;
-							 * completing it here would skip that animation's remaining
-							 * projection frames.
-							 */
-							const isUnrendered = this.currentAnimation !== undefined && this.animationProgress === 0;
-
-							if (!hasLayoutChanged && !isUnrendered) {
-								finishAnimation(this);
-							}
-
-							if (this.isLead() && this.options.onExitComplete) {
-								this.options.onExitComplete();
-							}
-						}
-
-						this.targetLayout = newLayout;
-					}
-				);
+		syncLayoutAnimationListener() {
+			const { layoutId, layout, visualElement } = this.options;
+			if (this.options.animate === false || !visualElement || !(layoutId || layout)) {
+				this.removeLayoutAnimationListener?.();
+				this.removeLayoutAnimationListener = undefined;
+				return;
 			}
+
+			if (this.removeLayoutAnimationListener) {
+				return;
+			}
+
+			this.removeLayoutAnimationListener = this.addEventListener(
+				'didUpdate',
+				({ delta, hasLayoutChanged, hasRelativeTargetChanged, layout: newLayout }: LayoutUpdateData) => {
+					if (!this.options.layout && !this.options.layoutId) {
+						return;
+					}
+					if (this.isTreeAnimationBlocked()) {
+						this.target = undefined;
+						this.relativeTarget = undefined;
+						return;
+					}
+
+					// TODO: Check here if an animation exists
+					const layoutTransition =
+						this.options.transition || visualElement.getDefaultTransition() || defaultLayoutTransition;
+
+					const { onLayoutAnimationStart, onLayoutAnimationComplete } = visualElement.getProps();
+
+					/**
+					 * The target layout of the element might stay the same,
+					 * but its position relative to its parent has changed.
+					 */
+					const targetChanged =
+						!this.targetLayout || !boxEqualsRounded(this.targetLayout, newLayout) || hasRelativeTargetChanged;
+
+					/**
+					 * If the layout hasn't seemed to have changed, it might be that the
+					 * element is visually in the same place in the document but its position
+					 * relative to its parent has indeed changed. So here we check for that.
+					 */
+					const hasOnlyRelativeTargetChanged = !hasLayoutChanged && hasRelativeTargetChanged;
+
+					if (
+						this.options.layoutRoot ||
+						(this.resumeFrom && this.resumeFrom.instance) ||
+						hasOnlyRelativeTargetChanged ||
+						(hasLayoutChanged && (targetChanged || !this.currentAnimation))
+					) {
+						if (this.resumeFrom) {
+							this.resumingFrom = this.resumeFrom;
+							this.resumingFrom.resumingFrom = undefined;
+						}
+
+						this.setAnimationOrigin(delta, hasOnlyRelativeTargetChanged);
+
+						const animationOptions = {
+							...getValueTransition(layoutTransition, 'layout'),
+							onPlay: onLayoutAnimationStart,
+							onComplete: onLayoutAnimationComplete,
+						};
+
+						if (visualElement.shouldReduceMotion || this.options.layoutRoot) {
+							animationOptions.delay = 0;
+							animationOptions.type = false;
+						}
+
+						this.startAnimation(animationOptions);
+					} else {
+						/**
+						 * If the layout hasn't changed and we have an animation that hasn't started yet,
+						 * finish it immediately. Otherwise it will be animating from a location
+						 * that was probably never commited to screen and look like a jumpy box.
+						 */
+
+						/**
+						 * Svelte commits more often than React renders, so a layout
+						 * animation set up by one commit can be followed by another
+						 * projection pass a frame or two later that sees no further
+						 * layout change. An animation that has started but not yet
+						 * advanced a single frame was set up against exactly the
+						 * layout this pass is looking at, so it is not the stale,
+						 * never-committed animation this guard exists to clean up -
+						 * finishing it would snap the element to its destination.
+						 *
+						 * Keep upstream's `!hasLayoutChanged` guard too. A changed
+						 * layout with the same target belongs to the active animation;
+						 * completing it here would skip that animation's remaining
+						 * projection frames.
+						 */
+						const isUnrendered = this.currentAnimation !== undefined && this.animationProgress === 0;
+
+						if (!hasLayoutChanged && !isUnrendered) {
+							finishAnimation(this);
+						}
+
+						if (this.isLead() && this.options.onExitComplete) {
+							this.options.onExitComplete();
+						}
+					}
+
+					this.targetLayout = newLayout;
+				}
+			);
 		}
 
 		unmount() {
@@ -566,6 +583,7 @@ export function createProjectionNode<I = unknown>({
 			stack && stack.remove(this);
 			this.parent && this.parent.children.delete(this);
 			(this.instance as any) = undefined;
+			this.removeLayoutAnimationListener = undefined;
 			this.eventHandlers.clear();
 
 			cancelFrame(this.updateProjection);
@@ -1049,11 +1067,19 @@ export function createProjectionNode<I = unknown>({
 		}
 
 		setOptions(options: ProjectionNodeOptions) {
+			const prevLayoutId = this.options.layoutId;
 			this.options = {
 				...this.options,
 				...options,
 				crossfade: options.crossfade !== undefined ? options.crossfade : true,
 			};
+
+			if (this.instance) {
+				if (this.options.layoutId && this.options.layoutId !== prevLayoutId) {
+					this.root.registerSharedNode(this.options.layoutId, this);
+				}
+				this.syncLayoutAnimationListener();
+			}
 		}
 
 		clearMeasurements() {

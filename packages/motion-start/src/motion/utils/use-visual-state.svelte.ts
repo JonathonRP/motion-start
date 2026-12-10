@@ -5,7 +5,7 @@ Copyright (c) 2018 Framer B.V.
 
 import { isAnimationControls } from '../../animation/utils/is-animation-controls.js';
 import { type MotionContext, useMotionContext } from '../../context/MotionContext/index.js';
-import { usePresenceContext, type PresenceContext } from '../../context/PresenceContext.svelte.js';
+import { type PresenceContext, usePresenceContext } from '../../context/PresenceContext.svelte.js';
 import type { ResolvedValues, ScrapeMotionValuesFromProps } from '../../render/types.js';
 import {
 	isControllingVariants as checkIsControllingVariants,
@@ -70,7 +70,7 @@ export const makeUseVisualState =
 		return isStatic() ? make() : state;
 	};
 
-function makeLatestValues(
+export function makeLatestValues(
 	props: MotionProps,
 	context: MotionContext,
 	presenceContext: PresenceContext | null,

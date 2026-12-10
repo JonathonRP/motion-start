@@ -6,8 +6,8 @@ Copyright (c) 2018 Framer B.V. -->
 import { watch } from 'runed';
 import { untrack } from 'svelte';
 import { type Attachment, createAttachmentKey } from 'svelte/attachments';
-import { useMotionOutroContext } from '../../context/OutroContext.svelte.js';
 import { useMotionConfigContext } from '../../context/MotionConfigContext.svelte.js';
+import { useMotionOutroContext } from '../../context/OutroContext.svelte.js';
 import { usePresenceContext } from '../../context/PresenceContext.svelte.js';
 import type { RenderComponent } from '../../motion/features/types.js';
 import { isBrowser } from '../../utils/is-browser.js';
@@ -16,9 +16,9 @@ import { useHTMLProps } from '../html/use-props.svelte.js';
 import { useSvgProps } from '../svg/use-props.svelte.js';
 import { createAppearBootstrap } from './appear.js';
 import { flushPendingMotionExitLayout, motionEnterIntro, motionExitOutro } from './motion-outro.js';
-import { camelToDash } from './utils/camel-to-dash.js';
 import { filterProps } from './utils/filter-props.js';
 import { isSVGComponent } from './utils/is-svg-component.js';
+import { isCustomStyleProperty, serializeServerStyle } from './utils/serialize-server-style.js';
 
 type Props = Parameters<RenderComponent<HTMLElement | SVGElement>>[1];
 
@@ -66,27 +66,6 @@ const appearBootstrapHtml = untrack(() =>
 
 const styleAttachmentKey = createAttachmentKey();
 const listenerAttachmentKeys = new Map<symbol, symbol>();
-
-function isCustomStyleProperty(key: string) {
-	return key.startsWith('--') || key.includes('-');
-}
-
-function getServerStyleName(key: string) {
-	if (key.startsWith('--')) return key;
-
-	const name = camelToDash(key);
-	return /^(webkit|moz|ms|o)-/.test(name) ? `-${name}` : name;
-}
-
-function serializeServerStyle(style: Record<string, unknown>) {
-	return Object.entries(style)
-		.filter(([key, value]) => !/[;:{}\s]/.test(key) && value != null && !isMotionValue(value))
-		.map(([key, value]) => {
-			const serializedValue = String(value).replaceAll('\\', '\\00005c').replaceAll(';', '\\00003b');
-			return `${getServerStyleName(key)}: ${serializedValue};`;
-		})
-		.join(' ');
-}
 
 const styleAttachment: Attachment<HTMLElement | SVGElement> = (node) => {
 	const elementStyle = node.style as CSSStyleDeclaration & Record<string, string | number>;
