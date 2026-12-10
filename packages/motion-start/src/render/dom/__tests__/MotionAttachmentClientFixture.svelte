@@ -17,6 +17,7 @@ let {
 	x = 0,
 	getterX = 0,
 	enabled = true,
+	dynamicLayout = false,
 	showPresenceItem = true,
 	showStandaloneExit = true,
 	onHoverStart,
@@ -29,6 +30,7 @@ let {
 	x?: number;
 	getterX?: number;
 	enabled?: boolean;
+	dynamicLayout?: boolean;
 	showPresenceItem?: boolean;
 	showStandaloneExit?: boolean;
 	onHoverStart?: () => void;
@@ -38,6 +40,8 @@ let {
 	onStandaloneExitComplete?: () => void;
 	attachedRef?: Ref<HTMLElement | SVGElement>;
 } = $props();
+
+let refMutatedOpacity = $state(0);
 
 const cardPreset = createMotionPreset({
 	initial: { opacity: 0.3 },
@@ -110,6 +114,16 @@ const cardPreset = createMotionPreset({
 </MotionAttachmentForwarder>
 
 <svg width="100" height="100">
+	<defs>
+		<linearGradient
+			data-testid="svg-linear-gradient"
+			{@attach attachMotion({
+				initial: { x1: 0 },
+				animate: { x1: 1 },
+				transition: { duration: 0.01 },
+			})}
+		></linearGradient>
+	</defs>
 	<circle
 		data-testid="svg-circle"
 		{@attach attachMotion({
@@ -120,6 +134,30 @@ const cardPreset = createMotionPreset({
 	/>
 </svg>
 
+<div
+	data-testid="explicit-tabindex"
+	tabindex="-1"
+	{...motionProps({
+		whileTap: { scale: 0.95 },
+	})}
+>
+	explicit tabindex
+</div>
+
+<div
+	data-testid="ref-mutated-getter"
+	{@attach attachMotion(() => ({
+		initial: { opacity: 0 },
+		animate: { opacity: refMutatedOpacity },
+		transition: { duration: 0.01 },
+		ref: (el) => {
+			if (el) refMutatedOpacity = 1;
+		},
+	}))}
+>
+	ref mutated
+</div>
+
 <LayoutGroup id="attach-group">
 	<div
 		data-testid="layout-box"
@@ -129,6 +167,14 @@ const cardPreset = createMotionPreset({
 		})}
 	>
 		layout
+	</div>
+	<div
+		data-testid="dynamic-layout-box"
+		{@attach attachMotion(() => ({
+			layout: dynamicLayout,
+		}))}
+	>
+		dynamic layout
 	</div>
 </LayoutGroup>
 

@@ -59,6 +59,18 @@ describe('motionProps / attachMotion SSR', () => {
 		expect(tag).toContain('cx="40"');
 		expect(tag).toContain('opacity="0.4"');
 		expect(tag).not.toContain('as=');
+
+		const pathTag = getOpeningTag(body, 'ssr-props-svg-path');
+		expect(pathTag).toContain('stroke-width="4"');
+		expect(pathTag).not.toContain('strokeWidth=');
+	});
+
+	it('preserves valid CSS escapes in serialized styles while neutralizing declaration injection', () => {
+		const { body } = render(MotionAttachmentSsrFixture);
+		const tag = getOpeningTag(body, 'ssr-props-css-escape');
+		const styleAttr = getStyleAttribute(tag);
+
+		expect(styleAttr).toContain('background-image: url(&quot;icon\\2e svg&quot;);');
 	});
 
 	it('merges preset defaults and nested style overrides during SSR', () => {

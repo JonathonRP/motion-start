@@ -40,7 +40,26 @@ const fadeCard = createMotionPreset({
 			animate: { opacity: 1, r: 30, cx: 50 },
 		})}
 	/>
+	<path
+		data-testid="ssr-props-svg-path"
+		{...motionProps({
+			as: 'path',
+			initial: { strokeWidth: 4 },
+			animate: { strokeWidth: 8 },
+		})}
+	/>
 </svg>
+
+<div
+	data-testid="ssr-props-css-escape"
+	{...motionProps({
+		style: {
+			backgroundImage: 'url("icon\\2e svg")',
+		},
+	})}
+>
+	escaped
+</div>
 
 <div
 	data-testid="ssr-props-preset"

@@ -170,11 +170,25 @@ describe('attachMotion / motionProps / createMotionPreset / motionExit client li
 		expect(forwardedVe).toBeDefined();
 		await waitForCondition(() => Number(forwardedVe?.getValue('opacity')?.get()) === 1);
 
-		// SVG element auto-detection without `as`
+		// SVG element auto-detection without `as` (including camelCase SVG tags)
 		const circleEl = document.querySelector('[data-testid="svg-circle"]') as SVGCircleElement;
 		const circleVe = visualElementStore.get(circleEl);
 		expect(circleVe).toBeDefined();
 		expect(circleVe?.type).toBe('svg');
+
+		const gradientEl = document.querySelector('[data-testid="svg-linear-gradient"]') as SVGLinearGradientElement;
+		const gradientVe = visualElementStore.get(gradientEl);
+		expect(gradientVe).toBeDefined();
+		expect(gradientVe?.type).toBe('svg');
+
+		// Explicit native tabindex is preserved even when whileTap is active
+		const explicitTabindexEl = document.querySelector('[data-testid="explicit-tabindex"]') as HTMLDivElement;
+		expect(explicitTabindexEl.getAttribute('tabindex')).toBe('-1');
+
+		// State mutated by ref callback during mount is applied on the first getter effect
+		const refMutatedEl = document.querySelector('[data-testid="ref-mutated-getter"]') as HTMLDivElement;
+		const refMutatedVe = visualElementStore.get(refMutatedEl);
+		await waitForCondition(() => Number(refMutatedVe?.getValue('opacity')?.get()) === 1);
 
 		// Layout projection + LayoutGroup namespace prefix
 		const layoutEl = document.querySelector('[data-testid="layout-box"]') as HTMLDivElement;
@@ -235,6 +249,41 @@ describe('attachMotion / motionProps / createMotionPreset / motionExit client li
 		await waitForCondition(() => document.querySelector('[data-testid="standalone-exit-item"]') === null);
 		expect(Number(presenceVe?.getValue('opacity')?.get())).toBe(0);
 		expect(Number(standaloneVe?.getValue('opacity')?.get())).toBe(0);
+	});
+
+	it('mounts dynamically enabled projections and syncs disabled layout options', async () => {
+		const state = $state({
+			dynamicLayout: false,
+		});
+
+		instance = mount(MotionAttachmentClientFixture, {
+			target: document.body,
+			props: {
+				get dynamicLayout() {
+					return state.dynamicLayout;
+				},
+			},
+		});
+		flushSync();
+		await tick();
+
+		const dynamicEl = document.querySelector('[data-testid="dynamic-layout-box"]') as HTMLDivElement;
+		const dynamicVe = visualElementStore.get(dynamicEl);
+		expect(dynamicVe?.projection).toBeUndefined();
+
+		state.dynamicLayout = true;
+		flushSync();
+		await tick();
+
+		expect(dynamicVe?.projection).toBeDefined();
+		expect(dynamicVe?.projection?.instance).toBe(dynamicEl);
+		expect(dynamicVe?.projection?.options.layout).toBe(true);
+
+		state.dynamicLayout = false;
+		flushSync();
+		await tick();
+
+		expect(dynamicVe?.projection?.options.layout).toBe(false);
 	});
 
 	it('hydrates server-rendered motionProps markup and animates to target values', async () => {

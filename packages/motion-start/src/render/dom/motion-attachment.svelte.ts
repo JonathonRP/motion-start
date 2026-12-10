@@ -32,12 +32,14 @@ import { useHTMLProps } from '../html/use-props.svelte.js';
 import { scrapeMotionValuesFromProps as scrapeHTMLMotionValues } from '../html/utils/scrape-motion-values.svelte.js';
 import { visualElementStore } from '../store.js';
 import { useSvgProps } from '../svg/use-props.svelte.js';
+import { camelCaseAttributes } from '../svg/utils/camel-case-attrs.js';
 import { scrapeMotionValuesFromProps as scrapeSVGMotionValues } from '../svg/utils/scrape-motion-values.svelte.js';
 import type { CreateVisualElement, ResolvedValues, ScrapeMotionValuesFromProps } from '../types.js';
 import type { VisualElement } from '../VisualElement.svelte.js';
 import { createDomVisualElement } from './create-visual-element.js';
 import { domMax } from './features-max.js';
 import { flushPendingMotionExitLayout, motionEnterIntro, motionExitOutro } from './motion-outro.js';
+import { camelToDash } from './utils/camel-to-dash.js';
 import { isSVGComponent } from './utils/is-svg-component.js';
 import { isCustomStyleProperty, serializeServerStyle } from './utils/serialize-server-style.js';
 
@@ -184,6 +186,39 @@ function isPlainStyleObject(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function normalizeSvgAttrName(key: string): string {
+	if (key === 'attrX') return 'x';
+	if (key === 'attrY') return 'y';
+	if (key === 'attrScale') return 'scale';
+	return camelCaseAttributes.has(key) ? key : camelToDash(key);
+}
+
+function areValuesEqual(a: unknown, b: unknown, depth = 2): boolean {
+	if (Object.is(a, b)) return true;
+	if (depth <= 0 || !a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+	if (Array.isArray(a) || Array.isArray(b)) {
+		if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+		return a.every((item, index) => areValuesEqual(item, b[index], depth - 1));
+	}
+	if (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype) {
+		return false;
+	}
+	const aKeys = Object.keys(a as Record<string, unknown>);
+	const bKeys = Object.keys(b as Record<string, unknown>);
+	if (aKeys.length !== bKeys.length) return false;
+	return aKeys.every(
+		(key) =>
+			Object.hasOwn(b, key) &&
+			areValuesEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], depth - 1)
+	);
+}
+
+function hasProjectionEnabled(props: MotionProps): boolean {
+	return Boolean(
+		props.layout || props.layoutId || props.drag || (props.dragConstraints && isRefObject(props.dragConstraints))
+	);
+}
+
 function mergeMotionOptions(
 	defaults: MotionAttachmentOptions,
 	overrides: MotionAttachmentOptions | undefined,
@@ -270,7 +305,7 @@ class AttachedMotionState {
 	constructor(node: HTMLElement | SVGElement, options: MotionAttachmentOptions, ambient: AmbientMotionContext) {
 		this.node = node;
 		this.isSvg = typeof SVGElement !== 'undefined' && node instanceof SVGElement;
-		this.tagName = options.as ?? node.tagName.toLowerCase();
+		this.tagName = options.as ?? (this.isSvg ? node.localName : node.tagName.toLowerCase());
 		this.ambient = ambient;
 		this.currentOptions = options;
 		this.currentProps = resolveEffectiveProps(options, ambient);
@@ -333,25 +368,31 @@ class AttachedMotionState {
 		microtask.render(this.visualElement.render);
 
 		if (this.visualElement.projection) {
-			const projection = this.visualElement.projection;
-			if (this.ambient.layoutGroup?.group) {
-				this.ambient.layoutGroup.group.add(projection);
-			}
-			if (projection.options.layout || projection.options.layoutId) {
-				projection.isLayoutDirty = true;
-				if (!projection.root?.isUpdating) {
-					projection.root?.startUpdate();
-				}
-			}
-			globalProjectionState.hasEverUpdated = true;
-			tick().then(() => {
-				if (!this.isDestroyed && this.visualElement.projection === projection) {
-					projection.root?.didUpdate();
-				}
-			});
+			this.initializeMountedProjection(this.visualElement.projection);
 		}
 
 		this.scheduleAnimateChanges();
+	}
+
+	private initializeMountedProjection(projection: IProjectionNode<unknown>) {
+		if (!projection.instance && this.visualElement.current) {
+			projection.mount(this.node);
+		}
+		if (this.ambient.layoutGroup?.group) {
+			this.ambient.layoutGroup.group.add(projection);
+		}
+		if (projection.options.layout || projection.options.layoutId) {
+			projection.isLayoutDirty = true;
+			if (!projection.root?.isUpdating) {
+				projection.root?.startUpdate();
+			}
+		}
+		globalProjectionState.hasEverUpdated = true;
+		tick().then(() => {
+			if (!this.isDestroyed && this.visualElement.projection === projection) {
+				projection.root?.didUpdate();
+			}
+		});
 	}
 
 	private applyInitialDomState(props: MotionProps, latestValues: ResolvedValues) {
@@ -365,7 +406,7 @@ class AttachedMotionState {
 			const { style, ...attrs } = visualProps as Record<string, unknown>;
 			for (const [key, value] of Object.entries(attrs)) {
 				if (value != null) {
-					this.node.setAttribute(key, String(value));
+					this.node.setAttribute(normalizeSvgAttrName(key), String(value));
 				}
 			}
 			this.applyStyleObject(style, true);
@@ -399,11 +440,13 @@ class AttachedMotionState {
 		}
 
 		if (tabIndex !== undefined) {
-			if (!this.managedTabIndex) {
-				this.prevTabIndexAttr = this.node.getAttribute('tabindex');
-				this.managedTabIndex = true;
+			if (this.managedTabIndex || !this.node.hasAttribute('tabindex')) {
+				if (!this.managedTabIndex) {
+					this.prevTabIndexAttr = this.node.getAttribute('tabindex');
+					this.managedTabIndex = true;
+				}
+				(this.node as HTMLElement).tabIndex = tabIndex;
 			}
-			(this.node as HTMLElement).tabIndex = tabIndex;
 		} else if (this.managedTabIndex) {
 			if (this.prevTabIndexAttr === null || this.prevTabIndexAttr === undefined) {
 				this.node.removeAttribute('tabindex');
@@ -447,20 +490,21 @@ class AttachedMotionState {
 		this.managedStyleKeys = nextKeys;
 	}
 
-	private ensureProjectionNode(props: MotionProps) {
+	private ensureProjectionNode(props: MotionProps): boolean {
 		const { layoutId, layout, drag, dragConstraints, layoutScroll, layoutRoot } = props;
-		const needsProjection = Boolean(layout || layoutId || drag || (dragConstraints && isRefObject(dragConstraints)));
-		if (!needsProjection) return;
+		const needsProjection = hasProjectionEnabled(props);
+		if (!needsProjection && !this.visualElement.projection) return false;
 
-		const ProjectionNode = featureDefinitions.layout?.ProjectionNode ?? featureDefinitions.drag?.ProjectionNode;
-		if (!ProjectionNode) return;
-
-		if (!scaleCorrectorsRegistered) {
-			addScaleCorrector(defaultScaleCorrectors);
-			scaleCorrectorsRegistered = true;
-		}
-
+		let created = false;
 		if (!this.visualElement.projection) {
+			const ProjectionNode = featureDefinitions.layout?.ProjectionNode ?? featureDefinitions.drag?.ProjectionNode;
+			if (!ProjectionNode) return false;
+
+			if (!scaleCorrectorsRegistered) {
+				addScaleCorrector(defaultScaleCorrectors);
+				scaleCorrectorsRegistered = true;
+			}
+
 			const ProjectionNodeCtor = ProjectionNode as new (
 				latestValues: ResolvedValues,
 				parent?: IProjectionNode<unknown>
@@ -470,6 +514,7 @@ class AttachedMotionState {
 				props['data-framer-portal-id'] ? undefined : getClosestProjectingNode(this.visualElement.parent, layoutId)
 			);
 			this.visualElement.projection = projection;
+			created = true;
 		}
 
 		this.visualElement.projection.setOptions({
@@ -481,6 +526,8 @@ class AttachedMotionState {
 			layoutScroll,
 			layoutRoot,
 		});
+
+		return created;
 	}
 
 	private syncListeners() {
@@ -548,6 +595,7 @@ class AttachedMotionState {
 		const nextLayoutDependency = nextProps.layoutDependency ?? nextProps.custom;
 		const shouldSnapshotLayout =
 			Boolean(projection) &&
+			hasProjectionEnabled(nextProps) &&
 			(nextProps.layoutDependency === undefined || nextLayoutDependency !== this.prevLayoutDependency);
 
 		if (shouldSnapshotLayout && projection) {
@@ -571,7 +619,10 @@ class AttachedMotionState {
 
 		const presenceSnapshot = this.ambient.presenceContext ? { ...this.ambient.presenceContext } : null;
 		this.visualElement.update(nextProps, presenceSnapshot);
-		this.ensureProjectionNode(nextProps);
+		const createdProjection = this.ensureProjectionNode(nextProps);
+		if (createdProjection && this.visualElement.projection) {
+			this.initializeMountedProjection(this.visualElement.projection);
+		}
 		this.visualElement.updateFeatures();
 		this.syncListeners();
 		microtask.render(this.visualElement.render);
@@ -659,7 +710,9 @@ function createMotionAttachment(
 				const nextOptions = input();
 				if (isFirstRun) {
 					isFirstRun = false;
-					return;
+					if (areValuesEqual(initialOptions, nextOptions)) {
+						return;
+					}
 				}
 				untrack(() => {
 					state.update(nextOptions, ambient);
@@ -731,7 +784,7 @@ export function motionProps(input?: MotionAttachmentInput): MotionSpreadProps {
 			const { style, ...attrs } = visualProps as Record<string, unknown>;
 			for (const [key, value] of Object.entries(attrs)) {
 				if (value != null) {
-					ssrProps[key] = value;
+					ssrProps[normalizeSvgAttrName(key)] = value;
 				}
 			}
 			if (isPlainStyleObject(style)) {
@@ -762,13 +815,8 @@ export function motionProps(input?: MotionAttachmentInput): MotionSpreadProps {
 		[motionPropsAttachmentKey]: createMotionAttachment(input, capturedAmbient),
 	};
 
-	if (!isSvg) {
-		if (effectiveProps.drag && effectiveProps.dragListener !== false) {
-			clientProps.draggable = false;
-		}
-		if (effectiveProps.onTap || effectiveProps.onTapStart || effectiveProps.whileTap) {
-			clientProps.tabindex = 0;
-		}
+	if (!isSvg && effectiveProps.drag && effectiveProps.dragListener !== false) {
+		clientProps.draggable = false;
 	}
 
 	return clientProps as MotionSpreadProps;
