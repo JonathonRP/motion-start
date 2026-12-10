@@ -1,5 +1,15 @@
 # motion-start
 
+## 0.2.0-next.10
+
+### Minor Changes
+
+- 9f53379: Add public Svelte 5 attachment and SSR-spread APIs: `motionProps`, `attachMotion`, `createMotionPreset`, `motionExit`, and `motionEnter`.
+
+### Patch Changes
+
+- 2e1e516: Optimize hot-path prop filtering, projection node options, visual element commit scheduling, HTML/SVG prop building, conditional `MeasureLayout` prop allocation, and bounded caching for WAAPI spring generator easings.
+
 ## 0.2.0-next.9
 
 ### Patch Changes

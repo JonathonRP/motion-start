@@ -26,6 +26,8 @@
     "lucky-pans-invite",
     "lucky-pugs-repeat",
     "merge-deprecated-and-lazy-contexts",
+    "motion-attachment-public-api",
+    "perf-reactivity-hotpaths-and-waapi-cache",
     "pink-donuts-attack",
     "polite-rockets-deliver",
     "proud-moons-repeat",
