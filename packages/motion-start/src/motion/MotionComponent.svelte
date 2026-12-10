@@ -125,10 +125,14 @@ setMotionContext({
 	},
 });
 
-const measureProps = $derived.by(() => ({
-	...configAndProps,
-	visualElement: visualElement ?? undefined,
-}));
+const measureProps = $derived.by(() =>
+	MeasureLayout
+		? {
+				...configAndProps,
+				visualElement: visualElement ?? undefined,
+			}
+		: undefined
+);
 
 const ref = $derived(useMotionRef<Instance, RenderState>(visualState, visualElement, motionProps.ref));
 </script>
@@ -136,7 +140,7 @@ const ref = $derived(useMotionRef<Instance, RenderState>(visualState, visualElem
 <!-- Mount MeasureLayout before RenderComponent so its pre-commit snapshot
 (`watch.pre`) runs before child `{#if}` / `{#each}` template effects inside
 `RenderComponent` mutate the DOM. -->
-{#if MeasureLayout}
+{#if MeasureLayout && measureProps}
 	<MeasureLayout {...measureProps} />
 {/if}
 <RenderComponent

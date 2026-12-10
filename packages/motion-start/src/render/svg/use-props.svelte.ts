@@ -3,7 +3,7 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
-import type { Snippet, Component } from 'svelte';
+import type { Component, Snippet } from 'svelte';
 import type { MotionProps } from '../../motion/types.js';
 import { copyRawValuesOnly } from '../html/use-props.svelte.js';
 import type { ResolvedValues } from '../types.js';
@@ -16,18 +16,24 @@ export function useSvgProps(
 	_isStatic: boolean,
 	Component: string | Component<{ children: Snippet | Component }>
 ) {
-	const visualProps = () => {
-		const rawStyles: ResolvedValues = {};
-		const { attrs, style } = buildSVGAttrs(visualState(), isSVGTag(Component), props().transformTemplate);
+	const isSvg = isSVGTag(Component);
 
-		if (props().style) {
-			copyRawValuesOnly(rawStyles, props().style as any, props());
+	const visualProps = () => {
+		const currentProps = props();
+		const currentVisualState = visualState();
+		const { attrs, style } = buildSVGAttrs(currentVisualState, isSvg, currentProps.transformTemplate);
+		let mergedStyle = style;
+
+		if (currentProps.style) {
+			mergedStyle = {};
+			copyRawValuesOnly(mergedStyle, currentProps.style as any, currentProps);
+			Object.assign(mergedStyle, style);
 		}
 
-		return {
-			...attrs,
-			style: { ...rawStyles, ...style },
-		};
+		const svgProps = attrs as { [key: string]: string | number | ResolvedValues; style: ResolvedValues };
+		svgProps.style = mergedStyle;
+
+		return svgProps;
 	};
 
 	return visualProps;

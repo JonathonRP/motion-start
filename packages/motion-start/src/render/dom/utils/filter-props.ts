@@ -7,6 +7,8 @@ import { createAttachmentKey } from 'svelte/attachments';
 import type { MotionProps } from '../../../motion/types.js';
 import { isValidMotionProp } from '../../../motion/utils/valid-prop.js';
 
+const ATTACHMENT_KEY_STRING = createAttachmentKey().toString();
+
 let shouldForward = (key: string) => !isValidMotionProp(key);
 
 export type IsValidProp = (key: string) => boolean;
@@ -43,43 +45,44 @@ try {
 }
 
 export function filterProps(props: () => MotionProps, isDom: boolean, forwardMotionProps: boolean) {
+	const currentProps = props();
 	const filteredProps: MotionProps = {};
+	const isDraggable = Boolean(currentProps['draggable' as keyof MotionProps]);
 
-	return [...Reflect.ownKeys(props())]
-		.filter((key) => {
-			/**
-			 * values is considered a valid prop by Emotion, so if it's present
-			 * this will be rendered out to the DOM unless explicitly filtered.
-			 *
-			 * We check the type as it could be used with the `feColorMatrix`
-			 * element, which we support.
-			 */
-			if (key === 'values' && typeof props().values === 'object') return false;
+	for (const key of Reflect.ownKeys(currentProps)) {
+		/**
+		 * values is considered a valid prop by Emotion, so if it's present
+		 * this will be rendered out to the DOM unless explicitly filtered.
+		 *
+		 * We check the type as it could be used with the `feColorMatrix`
+		 * element, which we support.
+		 */
+		if (key === 'values' && typeof currentProps.values === 'object') continue;
 
-			/**
-			 * `appear` is a Motion Start build-time hint consumed by
-			 * `createAppearBootstrap`. It has no DOM meaning, so it must never reach
-			 * an element even when `forwardMotionProps` is set.
-			 */
-			if (key === 'appear' && isDom) return false;
+		/**
+		 * `appear` is a Motion Start build-time hint consumed by
+		 * `createAppearBootstrap`. It has no DOM meaning, so it must never reach
+		 * an element even when `forwardMotionProps` is set.
+		 */
+		if (key === 'appear' && isDom) continue;
 
-			if (typeof key === 'symbol' && key.toString() === createAttachmentKey().toString()) return true;
+		if (typeof key === 'symbol') {
+			if (key.toString() === ATTACHMENT_KEY_STRING) {
+				(filteredProps as Record<PropertyKey, unknown>)[key] = (currentProps as Record<PropertyKey, unknown>)[key];
+			}
+			continue;
+		}
 
-			// Skip symbols that aren't the attachment key
-			if (typeof key === 'symbol') return false;
+		if (
+			shouldForward(key) ||
+			(forwardMotionProps === true && isValidMotionProp(key)) ||
+			(!isDom && !isValidMotionProp(key)) ||
+			// If trying to use native HTML drag events, forward drag listeners
+			(isDraggable && key.startsWith('onDrag'))
+		) {
+			(filteredProps as Record<PropertyKey, unknown>)[key] = (currentProps as Record<PropertyKey, unknown>)[key];
+		}
+	}
 
-			return (
-				shouldForward(key) ||
-				(forwardMotionProps === true && isValidMotionProp(key)) ||
-				(!isDom && !isValidMotionProp(key)) ||
-				// If trying to use native HTML drag events, forward drag listeners
-				(props()['draggable' as keyof MotionProps] && key.startsWith('onDrag'))
-			);
-		})
-		.map((key) => {
-			return {
-				[key]: (props() as any)[key],
-			};
-		})
-		.reduce((acc, val) => Object.assign(acc, val), filteredProps);
+	return filteredProps;
 }
