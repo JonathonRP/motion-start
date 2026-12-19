@@ -17,7 +17,7 @@
 			if (animation.duration === 0.3) {
 				animation = animateMini(boxRef, { width: [null, 200] }, { type: spring });
 
-				if (animation.duration === 1.1) {
+				if (animation.duration === 1.05) {
 					boxRef.style.backgroundColor = 'green';
 				}
 			}

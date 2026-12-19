@@ -4,7 +4,9 @@ Copyright (c) 2018 Framer B.V.
 */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { animate } from '../../animate/index.js';
 import type { Transition, ValueAnimationOptions } from '../../types.js';
+import { findSpring } from '../spring/find.js';
 import { spring } from '../spring/index.js';
 import { calcGeneratorDuration, maxGeneratorDuration } from '../utils/calc-duration.js';
 import { animateSync } from './utils.js';
@@ -541,14 +543,62 @@ describe('toString and applyToOptions', () => {
 		);
 	});
 
-	test('applyToOptions converts spring options to keyframes easing and ms duration', () => {
-		const options: Transition = { visualDuration: 0.5, bounce: 0.25 };
-		const result = spring.applyToOptions(options);
+	test('toString normalizes non-unit keyframes, retargeted endpoints, equal endpoints, and exact durations', () => {
+		const offsetSpring = spring({
+			keyframes: [10, 20],
+			duration: 825,
+			bounce: 0.25,
+		});
 
-		expect(result).toBe(options);
-		expect(result.type).toBe('keyframes');
-		expect(typeof result.ease).toBe('function');
-		expect(result.duration).toBeGreaterThan(0);
+		const serialized = offsetSpring.toString();
+		expect(serialized.startsWith('825ms linear(0, ')).toBe(true);
+		expect(serialized.endsWith(', 1)')).toBe(true);
+
+		offsetSpring.retarget([20, 80], 0);
+		const retargeted = offsetSpring.toString();
+		expect(retargeted.startsWith('825ms linear(0, ')).toBe(true);
+		expect(retargeted.endsWith(', 1)')).toBe(true);
+
+		const equalEndpoints = spring({
+			keyframes: [10, 10],
+			duration: 400,
+			bounce: 0,
+		});
+		const equalSerialized = equalEndpoints.toString();
+		expect(equalSerialized.startsWith('400ms linear(0, ')).toBe(true);
+		expect(equalSerialized).not.toContain('NaN');
+	});
+
+	test('overdamped velocity uses post-cutoff decay rate past limit', () => {
+		const generator = spring({
+			keyframes: [-60, 0],
+			stiffness: 2000,
+			damping: 10000,
+			restDelta: 0.0001,
+			restSpeed: 0.0001,
+		});
+		const dt = 0.0001;
+		const t = 60.5;
+		const numericVelocity = ((generator.next(t + dt).value - generator.next(t - dt).value) / (2 * dt)) * 1000;
+		expect(generator.velocity(t)).toBeCloseTo(numericVelocity, 1);
+	});
+
+	test('applyToOptions converts public Transition options in seconds without mutating input', () => {
+		const visualInput: Transition = { visualDuration: 0.5, bounce: 0.25 };
+		const visualResult = spring.applyToOptions(visualInput);
+
+		expect(visualResult).not.toBe(visualInput);
+		expect(visualInput.type).toBeUndefined();
+		expect(visualResult.type).toBe('keyframes');
+		expect(typeof visualResult.ease).toBe('function');
+		expect(visualResult.duration).toBe(0.8);
+
+		const durationResult = spring.applyToOptions({ duration: 0.825, bounce: 0.2 });
+		expect(durationResult.duration).toBe(0.825);
+
+		const controls = animate(0, 100, { ...visualResult, autoplay: false });
+		expect(controls.duration).toBe(0.8);
+		controls.stop();
 	});
 });
 
@@ -640,6 +690,32 @@ describe('spring NaN guards', () => {
 		for (const t of [0, 16, 100, 300, 1000]) {
 			expect(generator.next(t)).toEqual(fresh.next(t));
 		}
+	});
+
+	test('retargeting with NaN velocity starts from rest without producing NaN', () => {
+		const generator = spring({
+			keyframes: [0, 100],
+			stiffness: 200,
+			damping: 20,
+		});
+		generator.retarget([20, 80], Number.NaN);
+		const fresh = spring({
+			keyframes: [20, 80],
+			stiffness: 200,
+			damping: 20,
+			velocity: 0,
+		});
+		for (const t of [0, 16, 100, 500]) {
+			expect(generator.next(t)).toEqual(fresh.next(t));
+		}
+	});
+
+	test('findSpring replaces NaN duration with a finite fallback', () => {
+		const resolved = findSpring({ duration: Number.NaN, bounce: 0.2 });
+		expect(Number.isFinite(resolved.duration)).toBe(true);
+		expect(resolved.duration).toBe(800);
+		expect(Number.isFinite(resolved.stiffness)).toBe(true);
+		expect(Number.isFinite(resolved.damping)).toBe(true);
 	});
 
 	test('invalid stiffness still resolves to a spring that completes', () => {

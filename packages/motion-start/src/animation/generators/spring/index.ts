@@ -149,7 +149,10 @@ function springGenerator(
 	 * it starts from rest. Every other spring, visualDuration included, ends
 	 * when it comes to rest, so inherits velocity as its initial condition.
 	 */
-	const inheritVelocity = (velocity: number) => (isResolvedFromDuration ? 0 : -millisecondsToSeconds(velocity));
+	const inheritVelocity = (velocity: number) => {
+		if (isResolvedFromDuration || !Number.isFinite(velocity)) return 0;
+		return -millisecondsToSeconds(velocity) || 0;
+	};
 
 	const dampingRatio = damping / (2 * Math.sqrt(stiffness * mass));
 	const undampedAngularFreq = millisecondsToSeconds(Math.sqrt(stiffness / mass));
@@ -268,7 +271,11 @@ function springGenerator(
 		resolveSpring = (t: number) => s.target - c.S * decayAt(slow, t) - c.F * decayAt(fast, t);
 
 		// Analytical derivative of overdamped spring (px/ms)
-		resolveVelocity = (t: number) => slow * c.S * decayAt(slow, t) + fast * c.F * decayAt(fast, t);
+		resolveVelocity = (t: number) => {
+			const slowRate = t > limit ? decay : slow;
+			const fastRate = t > limit ? decay : fast;
+			return slowRate * c.S * decayAt(slow, t) + fastRate * c.F * decayAt(fast, t);
+		};
 	}
 
 	update();
@@ -308,10 +315,17 @@ function springGenerator(
 			return state;
 		},
 		toString: () => {
-			const easingDuration = Math.min(calcGeneratorDuration(generator), maxGeneratorDuration);
+			const easingDuration = Math.min(
+				generator.calculatedDuration ?? calcGeneratorDuration(generator),
+				maxGeneratorDuration
+			);
 
 			const easing = generateLinearEasing(
-				(progress: number) => generator.next(easingDuration * progress).value,
+				(progress: number) => {
+					const value = generator.next(easingDuration * progress).value;
+					if (s.delta === 0) return progress;
+					return (value - (s.target - s.delta)) / s.delta;
+				},
 				easingDuration,
 				30
 			);
@@ -325,12 +339,16 @@ function springGenerator(
 
 const spring: SpringFactory = /* @__PURE__ */ Object.assign(springGenerator, {
 	applyToOptions: (options: Transition) => {
-		const generatorOptions = createGeneratorEasing(options, 100, spring);
+		const springOptions =
+			options.duration !== undefined ? { ...options, duration: secondsToMilliseconds(options.duration) } : options;
+		const generatorOptions = createGeneratorEasing(springOptions, 100, spring);
 
-		options.ease = generatorOptions.ease;
-		options.duration = secondsToMilliseconds(generatorOptions.duration);
-		options.type = 'keyframes';
-		return options;
+		return {
+			...options,
+			ease: generatorOptions.ease,
+			duration: generatorOptions.duration,
+			type: 'keyframes',
+		};
 	},
 }) as SpringFactory;
 

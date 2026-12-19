@@ -41,6 +41,9 @@ describe('createGeneratorEasing', () => {
 
 		expect(diffStiffness.duration).not.toBe(base.duration);
 		expect(diffVelocity.ease(0.2)).not.toBeCloseTo(base.ease(0.2), 3);
+
+		const exactDuration = createGeneratorEasing({ duration: 825, bounce: 0.2 }, 100, spring);
+		expect(exactDuration.duration).toBe(0.825);
 	});
 
 	test('bypasses cache for custom generator functions', () => {

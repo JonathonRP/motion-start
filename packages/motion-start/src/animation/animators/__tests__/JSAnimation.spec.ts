@@ -4,13 +4,13 @@
  * Ported from packages/framer-motion/src/animation/animators/__tests__/MainThreadAnimation.test.ts
  */
 
-import { describe, test, expect, vi } from 'vitest';
-import { JSAnimation, animateValue } from '../JSAnimation.js';
+import { describe, expect, test, vi } from 'vitest';
 import { reverseEasing } from '../../../easing/modifiers/reverse.js';
+import { KeyframeResolver } from '../../../render/utils/KeyframesResolver.js';
 import { noop } from '../../../utils/noop.js';
 import type { ValueAnimationOptions } from '../../types.js';
-import { syncDriver, persistentSyncDriver, withTimeout } from './utils.js';
-import { KeyframeResolver } from '../../../render/utils/KeyframesResolver.js';
+import { animateValue, JSAnimation } from '../JSAnimation.js';
+import { persistentSyncDriver, syncDriver, withTimeout } from './utils.js';
 
 /**
  * Test-friendly nextFrame implementation using setTimeout
@@ -1316,6 +1316,25 @@ describe('JSAnimation', () => {
 		});
 
 		await animation;
+	});
+
+	test('Completes slow visualDuration spring whose initial duration probe hits Infinity', async () => {
+		let completed = false;
+		const animation = new JSAnimation({
+			keyframes: [0, 100],
+			type: 'spring',
+			visualDuration: 10,
+			bounce: 0,
+			restDelta: 0.001,
+			restSpeed: 0.01,
+			driver: syncDriver(500),
+			onComplete: () => {
+				completed = true;
+			},
+		});
+
+		await withTimeout(animation, 'slow visualDuration spring never completed');
+		expect(completed).toBe(true);
 	});
 
 	test('Correctly returns duration', async () => {

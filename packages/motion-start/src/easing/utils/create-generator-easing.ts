@@ -88,7 +88,7 @@ export function createGeneratorEasing(
 	}
 
 	const generator = createGenerator({ ...options, keyframes: [0, scale] });
-	const duration = Math.min(calcGeneratorDuration(generator), maxGeneratorDuration);
+	const duration = Math.min(generator.calculatedDuration ?? calcGeneratorDuration(generator), maxGeneratorDuration);
 
 	const result: GeneratorEasingResult = {
 		type: 'keyframes',

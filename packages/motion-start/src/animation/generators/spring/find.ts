@@ -66,15 +66,17 @@ export function findSpring({ duration = defaultDuration, bounce = defaultBounce,
 	let envelope: Resolver;
 	let derivative: Resolver;
 
+	const safeDuration = Number.isNaN(duration) ? defaultDuration : duration;
+
 	warning(
-		duration <= secondsToMilliseconds(maxDuration),
+		safeDuration <= secondsToMilliseconds(maxDuration),
 		'Spring duration must be 10 seconds or less',
 		'spring-duration-limit'
 	);
 
 	const dampingRatio = bounceToDampingRatio(bounce);
 
-	duration = clamp(minDuration, maxDuration, millisecondsToSeconds(duration));
+	duration = clamp(minDuration, maxDuration, millisecondsToSeconds(safeDuration));
 
 	if (dampingRatio < 1) {
 		/**
