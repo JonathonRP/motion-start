@@ -33,10 +33,11 @@ const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 30 
 ## Options
 
 Any [spring transition option](/docs/animation/transitions#spring) is accepted: `stiffness`,
-`damping`, `mass`, `bounce`, `duration`, `restSpeed` and `restDelta`.
+`damping`, `mass`, `bounce`, `visualDuration`, `duration`, `restSpeed` and `restDelta`.
 
 ```ts
-const gentle = useSpring(0, { bounce: 0.1, duration: 0.6 });
+const snappy = useSpring(0, { visualDuration: 0.3, bounce: 0.25 });
+const gentle = useSpring(0, { bounce: 0.1, duration: 600 });
 ```
 
 <Callout type="tip" title="Jumping without animating">

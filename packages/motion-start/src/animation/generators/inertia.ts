@@ -1,12 +1,11 @@
-/** 
-based on framer-motion@11.11.11,
+/**
+based on motion@12,
 Copyright (c) 2018 Framer B.V.
 */
 
-import type { AnimationState, KeyframeGenerator } from './types.js';
-import { spring as createSpring } from './spring/index.js';
 import type { ValueAnimationOptions } from '../types.js';
-import { calcGeneratorVelocity } from './utils/velocity.js';
+import { spring as createSpring } from './spring/index.js';
+import type { AnimationState, KeyframeGenerator } from './types.js';
 
 export function inertia({
 	keyframes,
@@ -49,13 +48,11 @@ export function inertia({
 
 	const calcDelta = (t: number) => -amplitude * Math.exp(-t / timeConstant);
 
-	const calcLatest = (t: number) => target + calcDelta(t);
-
 	const applyFriction = (t: number) => {
 		const delta = calcDelta(t);
-		const latest = calcLatest(t);
 		state.done = Math.abs(delta) <= restDelta;
-		state.value = state.done ? target : latest;
+		// target + delta can be off from origin by a float error at t = 0
+		state.value = state.done ? target : t ? target + delta : origin;
 	};
 
 	/**
@@ -71,10 +68,17 @@ export function inertia({
 		if (!isOutOfBounds(state.value)) return;
 
 		timeReachedBoundary = t;
+		const boundary = nearestBoundary(state.value);
+		if (boundary === undefined) return;
 
 		spring = createSpring({
-			keyframes: [state.value, nearestBoundary(state.value)!],
-			velocity: calcGeneratorVelocity(calcLatest, t, state.value), // TODO: This should be passing * 1000
+			keyframes: [state.value, boundary],
+			/**
+			 * The friction curve is target + calcDelta(t), so its exact
+			 * derivative is -calcDelta(t) / timeConstant in units/ms,
+			 * converted here to the units/second expected by spring.
+			 */
+			velocity: (-calcDelta(t) / timeConstant) * 1000,
 			damping: bounceDamping,
 			stiffness: bounceStiffness,
 			restDelta,
@@ -104,8 +108,8 @@ export function inertia({
 			 * If we have a spring and the provided t is beyond the moment the friction
 			 * animation crossed the min/max boundary, use the spring.
 			 */
-			if (timeReachedBoundary !== undefined && t >= timeReachedBoundary) {
-				return spring!.next(t - timeReachedBoundary);
+			if (spring && timeReachedBoundary !== undefined && t >= timeReachedBoundary) {
+				return spring.next(t - timeReachedBoundary);
 			} else {
 				!hasUpdatedFrame && applyFriction(t);
 				return state;

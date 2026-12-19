@@ -312,7 +312,11 @@ export class JSAnimation<T extends string | number> extends WithPromise implemen
 		let { done } = state;
 
 		if (!isInDelayPhase && calculatedDuration !== null) {
-			done = this.speed >= 0 ? this.currentTime >= totalDuration : this.currentTime <= 0;
+			if (this.speed < 0) {
+				done = this.currentTime <= 0;
+			} else if (Number.isFinite(calculatedDuration)) {
+				done = this.currentTime >= totalDuration;
+			}
 		}
 
 		const isAnimationFinished =

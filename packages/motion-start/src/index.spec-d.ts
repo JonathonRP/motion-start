@@ -12,6 +12,10 @@ import type {
 	motionEnter,
 	motionExit,
 	motionProps,
+	Spring,
+	spring,
+	springValue,
+	Transition,
 } from './index.js';
 
 describe('public entry type surface', () => {
@@ -51,5 +55,37 @@ describe('public entry type surface', () => {
 			mode: 'popLayout',
 			onExitComplete: () => undefined,
 		});
+	});
+
+	it('supports visualDuration and bounce on Spring, Transition, springValue, and spring shorthand', () => {
+		assertType<Spring>({
+			type: 'spring',
+			visualDuration: 0.5,
+			bounce: 0.25,
+		});
+
+		assertType<Transition>({
+			type: 'spring',
+			visualDuration: 0.4,
+			bounce: -0.5,
+		});
+
+		type SpringValueConfig = Parameters<typeof springValue>[1];
+		assertType<SpringValueConfig>({
+			visualDuration: 0.3,
+			bounce: 0.2,
+		});
+
+		type SpringShorthand = (
+			visualDuration?: number,
+			bounce?: number
+		) => {
+			calculatedDuration: number | null;
+			next: (t: number) => { value: number; done: boolean };
+			velocity: (t: number) => number;
+			retarget: (keyframes: number[], newVelocity: number) => void;
+			toString: () => string;
+		};
+		assertType<SpringShorthand>({} as typeof spring);
 	});
 });

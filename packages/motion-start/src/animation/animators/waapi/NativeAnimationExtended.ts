@@ -162,6 +162,7 @@ export class NativeAnimationExtended<T extends string | number = any> extends Na
 									mass: options.mass,
 									bounce: options.bounce,
 									duration: options.duration,
+									visualDuration: options.visualDuration,
 									velocity: options.velocity,
 									restSpeed: options.restSpeed,
 									restDelta: options.restDelta,

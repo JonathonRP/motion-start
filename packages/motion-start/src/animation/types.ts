@@ -3,15 +3,15 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
-import type { TargetAndTransition, TargetResolver } from '../types.js';
-import type { VisualElement } from '../render/VisualElement.svelte.js';
 import type { Easing } from '../easing/types.js';
-import type { Driver } from './animators/drivers/types.js';
 import type { SVGPathProperties, VariantLabels } from '../motion/types.js';
-import type { SVGAttributes } from '../render/svg/types-attributes.js';
 import type { ProgressTimeline } from '../render/dom/scroll/observe.js';
-import type { MotionValue } from '../value/index.js';
+import type { SVGAttributes } from '../render/svg/types-attributes.js';
 import type { KeyframeResolver, OnKeyframesResolved } from '../render/utils/KeyframesResolver.js';
+import type { VisualElement } from '../render/VisualElement.svelte.js';
+import type { TargetAndTransition, TargetResolver } from '../types.js';
+import type { MotionValue } from '../value/index.js';
+import type { Driver } from './animators/drivers/types.js';
 import type { KeyframeGenerator } from './generators/types.js';
 
 export interface AnimationPlaybackLifecycles<V> {
@@ -22,7 +22,11 @@ export interface AnimationPlaybackLifecycles<V> {
 	onStop?: () => void;
 }
 
-export type GeneratorFactory = (options: ValueAnimationOptions<any>) => KeyframeGenerator<any>;
+export type GeneratorFactoryFunction = (options: ValueAnimationOptions<any>) => KeyframeGenerator<any>;
+
+export interface GeneratorFactory extends GeneratorFactoryFunction {
+	applyToOptions?: (options: Transition) => Transition;
+}
 
 export type AnimationGeneratorType = GeneratorFactory | 'decay' | 'spring' | 'keyframes' | 'tween' | 'inertia' | false;
 
@@ -192,7 +196,30 @@ export interface AnimationPlaybackOptions {
 }
 
 export interface DurationSpringOptions {
+	/**
+	 * The total duration of the spring animation.
+	 *
+	 * Note: `duration` and `bounce` will be overridden if `stiffness`, `damping`, or `mass` are set.
+	 */
 	duration?: number;
+	/**
+	 * The visual duration of the spring animation, defined in seconds.
+	 *
+	 * Unlike `duration`, `visualDuration` sets the time for the main visual part
+	 * of the motion and allows any bounce/settling tail to extend past it, while
+	 * preserving inherited velocity.
+	 *
+	 * Note: `visualDuration` takes precedence over `duration`, and will be
+	 * overridden if `stiffness`, `damping`, or `mass` are set.
+	 */
+	visualDuration?: number;
+	/**
+	 * Determines the "bounciness" of a spring animation.
+	 *
+	 * `0` is critically damped (no bounce), positive values up to `1` are
+	 * increasingly bouncy (underdamped), and negative values down to `-1` are
+	 * increasingly overdamped.
+	 */
 	bounce?: number;
 }
 

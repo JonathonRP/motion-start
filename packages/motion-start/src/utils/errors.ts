@@ -5,23 +5,23 @@ Copyright (c) 2018 Framer B.V.
 
 import { noop } from './noop.js';
 
-export type DevMessage = (check: boolean, message: string) => void;
+export type DevMessage = (check: boolean, message: string, code?: string) => void;
 
 let warning: DevMessage = noop;
 let invariant: DevMessage = noop;
 
 if (process.env.NODE_ENV !== 'production') {
-	warning = (check, message) => {
+	warning = (check, message, code) => {
 		if (!check && typeof console !== 'undefined') {
-			console.warn(message);
+			console.warn(code ? `${message} (${code})` : message);
 		}
 	};
 
-	invariant = (check, message): asserts check is true => {
+	invariant = (check, message, code): asserts check is true => {
 		if (!check) {
-			throw new Error(message);
+			throw new Error(code ? `${message} (${code})` : message);
 		}
 	};
 }
 
-export { warning, invariant };
+export { invariant, warning };

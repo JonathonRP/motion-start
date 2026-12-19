@@ -496,13 +496,37 @@ export interface Spring extends Repeat {
 	duration?: number;
 
 	/**
+	 * The visual duration of the spring animation, defined in seconds.
+	 *
+	 * Sets the time for the main visual part of the motion, allowing any bounce
+	 * or settling tail to extend beyond it while preserving inherited velocity.
+	 *
+	 * If `visualDuration` is set, it overrides `duration`.
+	 *
+	 * Note: `visualDuration` and `bounce` will be overridden if `stiffness`, `damping` or `mass` are set.
+	 *
+	 * ```jsx
+	 * <motion.div
+	 *   animate={{ x: 100 }}
+	 *   transition={{ type: "spring", visualDuration: 0.5, bounce: 0.25 }}
+	 * />
+	 * ```
+	 *
+	 * @public
+	 */
+	visualDuration?: number;
+
+	/**
 	 * `bounce` determines the "bounciness" of a spring animation.
 	 *
-	 * `0` is no bounce, and `1` is extremely bouncy.
+	 * `0` is no bounce (critically damped), positive values up to `1` are
+	 * extremely bouncy (underdamped), and negative values down to `-1` are
+	 * overdamped.
 	 *
-	 * If `duration` is set, this defaults to `0.25`.
+	 * If `duration` is set, this defaults to `0.3`. If `visualDuration` is set,
+	 * this defaults to `0`.
 	 *
-	 * Note: `bounce` and `duration` will be overridden if `stiffness`, `damping` or `mass` are set.
+	 * Note: `bounce`, `duration`, and `visualDuration` will be overridden if `stiffness`, `damping` or `mass` are set.
 	 *
 	 * ```jsx
 	 * <motion.div
