@@ -285,4 +285,32 @@ describe('springValue / attachSpring', () => {
 		await nextFrame();
 		expect(startedOptions).toHaveLength(1);
 	});
+
+	it('forwards visualDuration and negative bounce to the spring animation', async () => {
+		const manual = createManualDriver();
+		const x = springValue(0, {
+			visualDuration: 0.3,
+			bounce: -0.5,
+			driver: manual.driver,
+		} as SpringOptions);
+
+		x.set(100);
+		await nextFrame();
+
+		expect(startedOptions).toHaveLength(1);
+		expect(startedOptions[0]).toMatchObject({
+			keyframes: [0, 100],
+			type: 'spring',
+			visualDuration: 0.3,
+			bounce: -0.5,
+		});
+
+		manual.step(300);
+		expect(x.get()).toBeCloseTo(96.68, 1);
+
+		manual.step(1000);
+		expect(x.get()).toBe(100);
+
+		x.destroy();
+	});
 });

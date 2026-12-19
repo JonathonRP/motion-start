@@ -25,11 +25,9 @@ describe('createGeneratorEasing', () => {
 		const diffDamping = createGeneratorEasing({ stiffness: 200, damping: 40, mass: 1, velocity: 0 }, 100, spring);
 		const diffDuration = createGeneratorEasing({ duration: 400, bounce: 0.2 }, 100, spring);
 		const diffBounce = createGeneratorEasing({ duration: 400, bounce: 0.6 }, 100, spring);
-		const diffVisualDuration = createGeneratorEasing(
-			{ stiffness: 200, damping: 20, visualDuration: 0.3 } as Transition,
-			100,
-			spring
-		);
+		const diffVisualDuration = createGeneratorEasing({ stiffness: 200, damping: 20, visualDuration: 0.3 }, 100, spring);
+		const visualDurationOnly = createGeneratorEasing({ visualDuration: 0.5 }, 100, spring);
+		const visualDurationBounceZero = createGeneratorEasing({ visualDuration: 0.5, bounce: 0 }, 100, spring);
 
 		expect(diffScale).not.toBe(base);
 		expect(diffVelocity).not.toBe(base);
@@ -38,6 +36,8 @@ describe('createGeneratorEasing', () => {
 		expect(diffDuration).not.toBe(base);
 		expect(diffBounce).not.toBe(diffDuration);
 		expect(diffVisualDuration).not.toBe(base);
+		expect(visualDurationOnly.duration).toBe(visualDurationBounceZero.duration);
+		expect(visualDurationOnly.ease(0.5)).toBeCloseTo(visualDurationBounceZero.ease(0.5), 6);
 
 		expect(diffStiffness.duration).not.toBe(base.duration);
 		expect(diffVelocity.ease(0.2)).not.toBeCloseTo(base.ease(0.2), 3);

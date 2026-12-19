@@ -22,15 +22,16 @@ spring; colours, opacity and non-physical values default to a tween.
 <motion.div animate={{ x: 100 }} transition={{ type: "spring", stiffness: 300, damping: 20 }} />
 ```
 
-| Option      | Description                                                          |
-| ----------- | -------------------------------------------------------------------- |
-| `stiffness` | Spring strength. Higher is snappier. Defaults to `100`.              |
-| `damping`   | Opposing force. `0` never settles. Defaults to `10`.                 |
-| `mass`      | Mass of the moving object. Defaults to `1`.                          |
-| `bounce`    | `0`–`1` bounciness, as an alternative to `stiffness`/`damping`.       |
-| `duration`  | Approximate duration in seconds, used with `bounce`.                 |
-| `restSpeed` / `restDelta` | Thresholds at which the animation is considered done.  |
-| `velocity`  | Initial velocity.                                                    |
+| Option           | Description                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| `stiffness`      | Spring strength. Higher is snappier. Defaults to `100`.                                            |
+| `damping`        | Opposing force. `0` never settles. Defaults to `10`.                                               |
+| `mass`           | Mass of the moving object. Defaults to `1`.                                                        |
+| `bounce`         | `-1`–`1` bounciness (`0` critically damped, positive bouncy, negative overdamped).                 |
+| `visualDuration` | Visual duration of the main motion in seconds (preserves inherited velocity; overrides `duration`). |
+| `duration`       | Total duration in seconds, used with `bounce` (starts from rest and settles at `duration`).        |
+| `restSpeed` / `restDelta` | Thresholds at which the animation is considered done.                                     |
+| `velocity`       | Initial velocity.                                                                                  |
 
 ## Tween
 
