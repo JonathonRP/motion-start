@@ -1,5 +1,11 @@
 # motion-start
 
+## 0.2.0-next.11
+
+### Minor Changes
+
+- c4386da: Port Motion v12 spring generator updates: add `visualDuration` (including standalone use without `bounce`), negative `bounce` (`-1` to `1`), `spring(visualDuration, bounce)` CSS shorthand (`toString()`), analytical spring/inertia velocity, `retarget`, and `spring.applyToOptions`.
+
 ## 0.2.0-next.10
 
 ### Minor Changes
