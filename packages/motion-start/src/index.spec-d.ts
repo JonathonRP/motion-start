@@ -4,6 +4,7 @@ import type { TransitionConfig } from 'svelte/transition';
 import type {
 	attachMotion,
 	createMotionPreset,
+	getSpringOptions,
 	HTMLMotionProps,
 	MotionAttachmentOptions,
 	MotionExitOptions,
@@ -13,6 +14,8 @@ import type {
 	motionExit,
 	motionProps,
 	Spring,
+	SpringFactory,
+	SpringGenerator,
 	spring,
 	springValue,
 	Transition,
@@ -87,5 +90,12 @@ describe('public entry type surface', () => {
 			toString: () => string;
 		};
 		assertType<SpringShorthand>({} as typeof spring);
+		assertType<SpringFactory>({} as typeof spring);
+		assertType<SpringGenerator>(({} as typeof spring)(0.4, 0.2));
+
+		const resolved = ({} as typeof getSpringOptions)({ visualDuration: 0.4, bounce: 0.2 });
+		assertType<number>(resolved.stiffness);
+		assertType<number>(resolved.damping);
+		assertType<number>(resolved.mass);
 	});
 });

@@ -8,11 +8,9 @@ Copyright (c) 2018 Framer B.V.
  */
 export { AsyncMotionValueAnimation } from './animation/animators/AsyncMotionValueAnimation.js';
 export { animateValue, JSAnimation } from './animation/animators/JSAnimation.js';
-export { findSpring } from './animation/generators/spring/find.js';
 /**
  * Appear animations
  */
-export { spring } from './animation/generators/spring/index.js';
 export { animationControls } from './animation/hooks/animation-controls.js';
 export { useAnimate } from './animation/hooks/use-animate.svelte.js';
 export { useAnimateMini } from './animation/hooks/use-animate-style.js';
