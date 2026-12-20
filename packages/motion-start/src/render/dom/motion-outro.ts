@@ -12,6 +12,7 @@ import type { MotionOutroContext } from '../../context/OutroContext.svelte.js';
 import type { PresenceContext } from '../../context/PresenceContext.svelte.js';
 import type { Box } from '../../projection/geometry/types.js';
 import type { IProjectionNode, Measurements } from '../../projection/node/types.js';
+import { MotionGlobalConfig } from '../../utils/GlobalConfig.js';
 import { resolveVariant } from '../utils/resolve-dynamic-variants.js';
 import type { VisualElement } from '../VisualElement.svelte.js';
 
@@ -25,6 +26,9 @@ const pendingLayoutUpdates = new WeakMap<Element, IProjectionNode<unknown>>();
 // Retained layout outros rely on tick(0), which Svelte skips when it aborts
 // an outro by re-adding the same keyed node.
 const pendingExitFinish = new WeakMap<Element, VoidFunction>();
+// Limit `initial={false}` / `blockInitialAnimation` native intro suppression to
+// the node's first mount so a reversed exit can still animate back in.
+const attemptedNativeIntro = new WeakSet<Element>();
 
 type LayoutBox = Measurements['layoutBox'];
 
@@ -522,6 +526,10 @@ function getSvelteTransitionSpec(
 	return isSvelteTransitionSpec(transition) ? transition : undefined;
 }
 
+function isGlobalMotionSuppressed() {
+	return Boolean(MotionGlobalConfig.skipAnimations || MotionGlobalConfig.instantAnimations);
+}
+
 export function motionEnterIntro(
 	node: Element,
 	{ context, visualElement }: MotionOutroParams
@@ -557,13 +565,20 @@ export function motionEnterIntro(
 	visualElement?.animationState?.setActive('exit', false);
 
 	const svelteSpec = getSvelteTransitionSpec(visualElement);
+	const isFirstNativeIntro = !attemptedNativeIntro.has(motionNode);
+	if (svelteSpec) {
+		attemptedNativeIntro.add(motionNode);
+	}
 	const shouldSkipIntro =
-		visualElement?.getProps().initial === false ||
-		(visualElement as { blockInitialAnimation?: boolean } | undefined)?.blockInitialAnimation === true;
+		isGlobalMotionSuppressed() ||
+		(isFirstNativeIntro &&
+			(visualElement?.getProps().initial === false ||
+				(visualElement as { blockInitialAnimation?: boolean } | undefined)?.blockInitialAnimation === true));
 	const svelteIntroResult =
 		svelteSpec && !shouldSkipIntro ? invokeSvelteTransition(svelteSpec, motionNode, 'in') : undefined;
+	const isDeferredNativeIntro = typeof svelteIntroResult === 'function';
 
-	if (context?.mode === 'wait') {
+	if (context?.mode === 'wait' && !isDeferredNativeIntro) {
 		deferLayoutUntilExitsComplete(motionNode, context);
 	}
 
@@ -573,6 +588,9 @@ export function motionEnterIntro(
 
 	return () => {
 		const resolved = resolveSvelteTransitionConfig(svelteIntroResult);
+		if (context?.mode === 'wait' && isDeferredNativeIntro) {
+			deferLayoutUntilExitsComplete(motionNode, context);
+		}
 		const waitDelay = context?.mode === 'wait' ? context.remaining() : 0;
 		if (waitDelay > 0) {
 			return {
@@ -584,26 +602,27 @@ export function motionEnterIntro(
 	};
 }
 
-export function motionExitOutro(node: Element, { context, visualElement }: MotionOutroParams): TransitionConfig {
+export function motionExitOutro(
+	node: Element,
+	{ context, visualElement }: MotionOutroParams
+): TransitionConfig | (() => TransitionConfig) {
 	if (!visualElement) return { duration: 0 };
 
 	const svelteSpec = getSvelteTransitionSpec(visualElement);
+	const motionSuppressed = isGlobalMotionSuppressed();
 	if (!context) {
-		if (!svelteSpec) return { duration: 0 };
+		if (!svelteSpec || motionSuppressed) return { duration: 0 };
 		const motionNode = getMotionNode(node, visualElement);
-		return resolveSvelteTransitionConfig(invokeSvelteTransition(svelteSpec, motionNode, 'out'));
+		const result = invokeSvelteTransition(svelteSpec, motionNode, 'out');
+		return typeof result === 'function' ? result : (result ?? { duration: 0 });
 	}
 
 	const element = visualElement;
 	const outroContext = context;
 	const motionNode = getMotionNode(node, element);
-	const svelteConfig = svelteSpec
-		? resolveSvelteTransitionConfig(invokeSvelteTransition(svelteSpec, motionNode, 'out'))
-		: undefined;
-	const svelteDelay = svelteConfig?.delay ?? 0;
-	const svelteDuration = svelteConfig?.duration ?? 0;
-	const svelteTotal = svelteDelay + svelteDuration;
-	const hasSvelteExit = svelteTotal > 0;
+	const svelteOutroResult =
+		svelteSpec && !motionSuppressed ? invokeSvelteTransition(svelteSpec, motionNode, 'out') : undefined;
+	const isDeferredSvelteOutro = typeof svelteOutroResult === 'function';
 
 	const complete = context.begin();
 	let previousPointerEvents = '';
@@ -647,41 +666,8 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 	const layoutDuration = getConfiguredLayoutDuration(element);
 	const exitDuration = getExitDuration(element, ignoredAnimations);
 	const motionDuration = retainThroughCompletion(exitDuration > 0 ? exitDuration + getFrameElapsed() : 0);
-	const duration = hasSvelteExit
-		? motionDuration > svelteTotal
-			? motionDuration - svelteDelay
-			: svelteDuration
-		: motionDuration;
-	const totalDuration = svelteDelay + duration;
 
-	if (totalDuration > 0 && motionNode instanceof HTMLElement) {
-		previousPointerEvents = motionNode.style.pointerEvents;
-		motionNode.dataset.motionPrevPointerEvents = previousPointerEvents;
-		motionNode.style.pointerEvents = 'none';
-	}
-
-	// Only the outermost exiting node leaves the flow, for the same reason
-	// `finish` skips nested nodes in `wait` mode: a motion element inside an
-	// exiting subtree has no exit of its own to play, so pulling it out of flow
-	// just scrambles content that is still on screen. The ancestor is pinned and
-	// removed whole. Without this a page of demos injected a stylesheet per
-	// nested element on every navigation.
-	// Likewise, a node with nothing to animate out detaches immediately and
-	// must not inject a `popLayout` stylesheet on every toggle.
-	const poppedLayout = totalDuration > 0 && context.mode === 'popLayout' && !hasExitingAncestor(motionNode);
-	if (poppedLayout) {
-		// Deliberately not captured for release at the end of the outro. Svelte
-		// keeps the node mounted past its transition (see `finish`), and putting
-		// it back into flow there re-stretches the parent for the remainder — a
-		// tall exiting page snapping back into a flex row visibly shoves
-		// everything below it. The rule is dropped when the node is detached
-		// (`flushPendingMotionExitLayout`) or when a reversed exit re-enters it
-		// (`motionEnterIntro`), which are the only two ways this ends.
-		applyPopLayout(motionNode as HTMLElement | SVGElement, context.nonce, previousLayoutBox);
-		flushPopLayout(motionNode);
-		(projectionRoot as { update?: VoidFunction } | undefined)?.update?.();
-	}
-
+	let hasSvelteExit = isDeferredSvelteOutro;
 	let completedExit = true;
 	pendingExitFinish.set(motionNode, () => finish(false));
 	exitAnimation.then(
@@ -694,44 +680,128 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 		}
 	);
 
-	if (totalDuration > 0) {
-		context.reserve(totalDuration);
-	}
+	const buildOutroConfig = (svelteConfig: TransitionConfig | undefined): TransitionConfig => {
+		const svelteDelay = svelteConfig?.delay ?? 0;
+		const svelteDuration = svelteConfig?.duration ?? 0;
+		const svelteTotal = svelteDelay + svelteDuration;
+		hasSvelteExit = svelteTotal > 0;
 
-	return {
-		duration,
-		...(svelteConfig?.delay !== undefined ? { delay: svelteConfig.delay } : {}),
-		...(svelteConfig?.easing !== undefined ? { easing: svelteConfig.easing } : {}),
-		...(svelteConfig?.css !== undefined ? { css: svelteConfig.css } : {}),
-		tick(t, u) {
-			svelteConfig?.tick?.(t, u);
-			if (t === 0) {
-				if (motionNode instanceof HTMLElement && motionNode.dataset.motionPrevPointerEvents !== undefined) {
-					motionNode.style.pointerEvents = previousPointerEvents;
-					delete motionNode.dataset.motionPrevPointerEvents;
+		const useCombinedWindow = svelteConfig !== undefined && motionDuration > 0;
+		const delay = useCombinedWindow ? 0 : svelteConfig?.delay;
+		const duration = useCombinedWindow
+			? Math.max(motionDuration, svelteTotal)
+			: svelteConfig !== undefined
+				? svelteDuration
+				: motionDuration;
+		const totalDuration = (delay ?? 0) + duration;
+
+		if (totalDuration > 0 && motionNode instanceof HTMLElement) {
+			previousPointerEvents = motionNode.style.pointerEvents;
+			motionNode.dataset.motionPrevPointerEvents = previousPointerEvents;
+			motionNode.style.pointerEvents = 'none';
+		}
+
+		// Only the outermost exiting node leaves the flow, for the same reason
+		// `finish` skips nested nodes in `wait` mode: a motion element inside an
+		// exiting subtree has no exit of its own to play, so pulling it out of flow
+		// just scrambles content that is still on screen. The ancestor is pinned and
+		// removed whole. Without this a page of demos injected a stylesheet per
+		// nested element on every navigation.
+		// Likewise, a node with nothing to animate out detaches immediately and
+		// must not inject a `popLayout` stylesheet on every toggle.
+		const poppedLayout = totalDuration > 0 && context.mode === 'popLayout' && !hasExitingAncestor(motionNode);
+		if (poppedLayout) {
+			// Deliberately not captured for release at the end of the outro. Svelte
+			// keeps the node mounted past its transition (see `finish`), and putting
+			// it back into flow there re-stretches the parent for the remainder — a
+			// tall exiting page snapping back into a flex row visibly shoves
+			// everything below it. The rule is dropped when the node is detached
+			// (`flushPendingMotionExitLayout`) or when a reversed exit re-enters it
+			// (`motionEnterIntro`), which are the only two ways this ends.
+			applyPopLayout(motionNode as HTMLElement | SVGElement, context.nonce, previousLayoutBox);
+			flushPopLayout(motionNode);
+			(projectionRoot as { update?: VoidFunction } | undefined)?.update?.();
+		}
+
+		if (totalDuration > 0) {
+			context.reserve(totalDuration);
+		}
+
+		// Keep Svelte's lifecycle clock linear so `t === 0` in `tick` only fires at
+		// the true end of the outro, while delegating native easing and original
+		// Svelte delay/duration mapping solely to `css` and `tick`.
+		const nativeEasing = svelteConfig?.easing;
+		const mapNativeProgress = (linearT: number, linearU: number): [number, number] => {
+			let nativeP: number;
+			if (useCombinedWindow) {
+				const elapsed = linearU * duration;
+				if (elapsed < svelteDelay) {
+					nativeP = 0;
+				} else if (svelteDuration <= 0 || elapsed >= svelteDelay + svelteDuration) {
+					nativeP = 1;
+				} else {
+					nativeP = (elapsed - svelteDelay) / svelteDuration;
 				}
-				if (context.mode !== 'popLayout' || (!poppedLayout && !hasExitingAncestor(motionNode))) {
-					const finalProjectionRoot =
-						markProjectionWillUpdate(element, context.presenceAffectsLayout) ?? projectionRoot;
-					if (finalProjectionRoot) {
-						pendingLayoutUpdates.set(motionNode, finalProjectionRoot);
+			} else {
+				nativeP = svelteDuration > 0 ? 1 - linearT : 1;
+			}
+			const easedU = nativeEasing ? nativeEasing(nativeP) : nativeP;
+			return [1 - easedU, easedU];
+		};
+
+		const nativeCss = svelteConfig?.css;
+		const nativeTick = svelteConfig?.tick;
+
+		return {
+			duration,
+			...(delay !== undefined ? { delay } : {}),
+			...(nativeCss
+				? {
+						css(linearT, linearU) {
+							const [easedT, easedU] = mapNativeProgress(linearT, linearU);
+							return nativeCss(easedT, easedU);
+						},
+					}
+				: {}),
+			tick(t, u) {
+				if (nativeTick) {
+					const [easedT, easedU] = mapNativeProgress(t, u);
+					nativeTick(easedT, easedU);
+				}
+				if (t === 0) {
+					if (motionNode instanceof HTMLElement && motionNode.dataset.motionPrevPointerEvents !== undefined) {
+						motionNode.style.pointerEvents = previousPointerEvents;
+						delete motionNode.dataset.motionPrevPointerEvents;
+					}
+					if (context.mode !== 'popLayout' || (!poppedLayout && !hasExitingAncestor(motionNode))) {
+						const finalProjectionRoot =
+							markProjectionWillUpdate(element, context.presenceAffectsLayout) ?? projectionRoot;
+						if (finalProjectionRoot) {
+							pendingLayoutUpdates.set(motionNode, finalProjectionRoot);
+						}
+					}
+					// Svelte 5.60+ invokes zero-duration outro `tick(0)` synchronously
+					// inside the block effect's `pause_effect` loop (outside
+					// `without_reactive_context`), before sibling/child outros have called
+					// `context.begin()`. Deferring `finish()` to a microtask keeps
+					// `layoutInvalidation.invalidate()` and `onExitComplete` outside the
+					// render reaction and preserves `activeOutros` / `pendingExitFinish`
+					// while the rest of the exiting subtree initializes.
+					if (totalDuration === 0) {
+						queueMicrotask(() => finish(completedExit));
+					} else {
+						finish(completedExit);
 					}
 				}
-				// Svelte 5.60+ invokes zero-duration outro `tick(0)` synchronously
-				// inside the block effect's `pause_effect` loop (outside
-				// `without_reactive_context`), before sibling/child outros have called
-				// `context.begin()`. Deferring `finish()` to a microtask keeps
-				// `layoutInvalidation.invalidate()` and `onExitComplete` outside the
-				// render reaction and preserves `activeOutros` / `pendingExitFinish`
-				// while the rest of the exiting subtree initializes.
-				if (totalDuration === 0) {
-					queueMicrotask(() => finish(completedExit));
-				} else {
-					finish(completedExit);
-				}
-			}
-		},
+			},
+		};
 	};
+
+	if (isDeferredSvelteOutro) {
+		return () => buildOutroConfig(resolveSvelteTransitionConfig(svelteOutroResult));
+	}
+
+	return buildOutroConfig(svelteOutroResult);
 }
 
 export function flushPendingMotionExitLayout(node: Element) {

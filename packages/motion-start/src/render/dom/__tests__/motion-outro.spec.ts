@@ -5,6 +5,11 @@ import { createReactiveInvalidation } from '../../../utils/reactive-invalidation
 import type { VisualElement } from '../../VisualElement.svelte.js';
 import { flushPendingMotionExitLayout, motionEnterIntro, motionExitOutro } from '../motion-outro.js';
 
+function runExitOutro(...args: Parameters<typeof motionExitOutro>) {
+	const result = motionExitOutro(...args);
+	return typeof result === 'function' ? result() : result;
+}
+
 const originalTimeline = Object.getOwnPropertyDescriptor(document, 'timeline');
 
 afterEach(() => {
@@ -140,7 +145,7 @@ describe('motionExitOutro', () => {
 			values: new Map(),
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		// 100ms child + 100ms parent, plus a scheduling frame for each of the two
 		// points at which Motion starts an animation, plus the completion margin.
@@ -192,7 +197,7 @@ describe('motionExitOutro', () => {
 			variantChildren: new Set([child]),
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(config.duration).toBe(281);
 		expect(reserve).toHaveBeenCalledWith(281);
@@ -212,7 +217,7 @@ describe('motionExitOutro', () => {
 		const { context } = createContext();
 		const visualElement = createSequencedExitElement(node, [0.1, 0.1]);
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 		const [childDuration, parentDuration] = [100, 100];
 		const startPoints = 2;
 
@@ -227,7 +232,7 @@ describe('motionExitOutro', () => {
 		const visualElement = createSequencedExitElement(node, [0.1, 0.1, 0.1]);
 
 		// Three sequenced 100ms steps, so three start points to pay for.
-		expect(motionExitOutro(node, { context, visualElement }).duration).toBe(300 + 3 * 40 + 1);
+		expect(runExitOutro(node, { context, visualElement }).duration).toBe(300 + 3 * 40 + 1);
 	});
 
 	it('retains a concurrent exit past the frame its animation loses to scheduling', () => {
@@ -236,7 +241,7 @@ describe('motionExitOutro', () => {
 		const { context } = createContext();
 		const visualElement = createSequencedExitElement(node, [0.1]);
 
-		expect(motionExitOutro(node, { context, visualElement }).duration).toBe(100 + 40 + 1);
+		expect(runExitOutro(node, { context, visualElement }).duration).toBe(100 + 40 + 1);
 	});
 
 	/**
@@ -256,7 +261,7 @@ describe('motionExitOutro', () => {
 			value: { currentTime: frameStart },
 		});
 
-		expect(motionExitOutro(node, { context, visualElement }).duration).toBe(100 + 40 + 60 + 1);
+		expect(runExitOutro(node, { context, visualElement }).duration).toBe(100 + 40 + 60 + 1);
 		expect(reserve).toHaveBeenCalledWith(100 + 40 + 60 + 1);
 	});
 
@@ -277,7 +282,7 @@ describe('motionExitOutro', () => {
 			value: { currentTime: frameStart },
 		});
 
-		expect(motionExitOutro(node, { context, visualElement }).duration).toBe(100 + 40 + 1000 + 1);
+		expect(runExitOutro(node, { context, visualElement }).duration).toBe(100 + 40 + 1000 + 1);
 	});
 
 	it('leaves a node with nothing to animate unretained regardless of frame time', () => {
@@ -301,7 +306,7 @@ describe('motionExitOutro', () => {
 			value: { currentTime: frameStart },
 		});
 
-		expect(motionExitOutro(node, { context, visualElement }).duration).toBe(0);
+		expect(runExitOutro(node, { context, visualElement }).duration).toBe(0);
 		expect(reserve).not.toHaveBeenCalled();
 	});
 
@@ -311,7 +316,7 @@ describe('motionExitOutro', () => {
 		const { context, reserve } = createContext();
 		const { visualElement } = createVisualElement(node, { duration: 1 });
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(config.duration).toBe(1001);
 		expect(reserve).toHaveBeenCalledWith(1001);
@@ -333,7 +338,7 @@ describe('motionExitOutro', () => {
 			values: new Map([['x', { animation: { duration: 0.95, options: { type: 'inertia' }, stop } }]]),
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(stop).toHaveBeenCalledTimes(1);
 		expect(config.duration).toBe(0);
@@ -363,7 +368,7 @@ describe('motionExitOutro', () => {
 			values,
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(setActive).toHaveBeenCalledWith('whileDrag', false);
 		expect(config.duration).toBe(0);
@@ -394,7 +399,7 @@ describe('motionExitOutro', () => {
 			values,
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(config.duration).toBe(441);
 	});
@@ -420,7 +425,7 @@ describe('motionExitOutro', () => {
 		} as unknown as VisualElement<HTMLElement>;
 
 		const stylesBefore = document.querySelectorAll('style[data-motion-pop-style]').length;
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(values.get('opacity')?.animation).toBe(animation);
 		expect(config.duration).toBe(0);
@@ -456,7 +461,7 @@ describe('motionExitOutro', () => {
 			values: new Map(),
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(config.duration).toBe(0);
 		expect(reserve).not.toHaveBeenCalled();
@@ -491,7 +496,7 @@ describe('motionExitOutro', () => {
 		} as unknown as VisualElement<HTMLElement>;
 
 		const stylesBefore = document.querySelectorAll('style[data-motion-pop-style]').length;
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(config.duration).toBe(241);
 		expect(reserve).toHaveBeenCalledWith(241);
@@ -518,7 +523,7 @@ describe('motionExitOutro', () => {
 		} as unknown as VisualElement<HTMLElement>;
 
 		const stylesBefore = document.querySelectorAll('style[data-motion-pop-style]').length;
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(config.duration).toBe(0);
 		expect(node.dataset.motionPopId).toBeUndefined();
@@ -545,7 +550,7 @@ describe('motionExitOutro', () => {
 			values,
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(values.get('opacity')?.animation).toBe(animation);
 		expect(config.duration).toBe(391);
@@ -557,7 +562,7 @@ describe('motionExitOutro', () => {
 		const { complete, context } = createContext();
 		const { visualElement } = createVisualElement(node, { duration: 1 });
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 		await Promise.resolve();
 
 		expect(complete).not.toHaveBeenCalled();
@@ -652,7 +657,7 @@ describe('motionExitOutro', () => {
 		const { context } = createContext(true, 'popLayout');
 		const { visualElement } = createVisualElement(node, { duration: 1 });
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 		expect(node.dataset.motionPopId).toBeDefined();
 
 		// Svelte calls tick(0) when the transition ends but keeps the node
@@ -705,7 +710,7 @@ describe('motionExitOutro', () => {
 		const { context } = createContext();
 		const { update, visualElement } = createVisualElement(node, { duration: 1 });
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 		config.tick?.(0, 1);
 		flushPendingMotionExitLayout(node);
 
@@ -731,7 +736,7 @@ describe('motionExitOutro', () => {
 			},
 		} as never;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 		config.tick?.(0, 1);
 		flushPendingMotionExitLayout(node);
 		await new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -752,7 +757,7 @@ describe('motionExitOutro', () => {
 		};
 
 		const beforeStyles = document.querySelectorAll('style[data-motion-pop-style]').length;
-		const config = motionExitOutro(node, { context, visualElement });
+		const config = runExitOutro(node, { context, visualElement });
 
 		expect(config.duration).toBe(0);
 		expect(reserve).not.toHaveBeenCalled();
@@ -790,22 +795,25 @@ describe('motionExitOutro', () => {
 		expect(introConfig.css).toBe(css);
 		expect(svelteTransition).toHaveBeenCalledWith(node, { duration: 280, delay: 40 }, { direction: 'in' });
 
-		const exitConfig = motionExitOutro(node, { context: null, visualElement });
+		const exitResult = motionExitOutro(node, { context: null, visualElement });
+		const exitConfig = typeof exitResult === 'function' ? exitResult() : exitResult;
 		expect(exitConfig.duration).toBe(280);
 		expect(exitConfig.delay).toBe(40);
 		expect(exitConfig.css).toBe(css);
 		expect(svelteTransition).toHaveBeenCalledWith(node, { duration: 280, delay: 40 }, { direction: 'out' });
 	});
 
-	it('coordinates Svelte transition exits with AnimatePresence and waits for tick(0) before completing', async () => {
+	it('coordinates Svelte transition exits with AnimatePresence and keeps the completion clock linear', async () => {
 		const node = document.createElement('div');
 		document.body.appendChild(node);
 		const { complete, context, reserve } = createContext(true, 'popLayout');
 		const svelteTick = vi.fn();
 		const css = vi.fn((t: number) => `opacity: ${t}`);
+		const earlyClampEasing = (p: number) => Math.min(2 * p, 1);
 		const svelteTransition = vi.fn(() => ({
 			delay: 50,
 			duration: 300,
+			easing: earlyClampEasing,
 			css,
 			tick: svelteTick,
 		}));
@@ -822,10 +830,12 @@ describe('motionExitOutro', () => {
 			getDefaultTransition: () => undefined,
 		} as unknown as VisualElement<HTMLElement>;
 
-		const config = motionExitOutro(node, { context, visualElement });
+		const rawConfig = motionExitOutro(node, { context, visualElement });
+		const config = typeof rawConfig === 'function' ? rawConfig() : rawConfig;
 		expect(config.delay).toBe(50);
 		expect(config.duration).toBe(300);
-		expect(config.css).toBe(css);
+		// Lifecycle clock stays linear so eased t === 0 mid-outro cannot complete early
+		expect(config.easing).toBeUndefined();
 		expect(reserve).toHaveBeenCalledWith(350);
 		expect(node.dataset.motionPopId).toBeDefined();
 
@@ -833,17 +843,20 @@ describe('motionExitOutro', () => {
 		await Promise.resolve();
 		expect(complete).not.toHaveBeenCalled();
 
+		// Halfway through linear outro: earlyClampEasing(0.5) === 1 => easedT === 0, easedU === 1
+		expect(config.css?.(0.5, 0.5)).toBe('opacity: 0');
 		config.tick?.(0.5, 0.5);
-		expect(svelteTick).toHaveBeenCalledWith(0.5, 0.5);
+		expect(svelteTick).toHaveBeenCalledWith(0, 1);
 		expect(complete).not.toHaveBeenCalled();
 
+		// Only true linear end (t === 0) finishes the outro
 		config.tick?.(0, 1);
-		expect(svelteTick).toHaveBeenCalledWith(0, 1);
+		expect(svelteTick).toHaveBeenLastCalledWith(0, 1);
 		expect(complete).toHaveBeenCalledTimes(1);
 		expect(complete).toHaveBeenCalledWith(expect.any(String), true);
 	});
 
-	it('skips Svelte intro when initial={false} or blockInitialAnimation is set, and delays intro in wait mode', () => {
+	it('skips Svelte intro only on first mount when initial={false}, allowing reversed exits to animate back in', () => {
 		const node = document.createElement('div');
 		document.body.appendChild(node);
 		const svelteTransition = vi.fn(() => ({ delay: 20, duration: 250 }));
@@ -856,10 +869,27 @@ describe('motionExitOutro', () => {
 			getProps: () => ({ initial: false, transition: svelteTransition }),
 		} as unknown as VisualElement<HTMLElement>;
 
-		const skippedThunk = motionEnterIntro(node, { context: null, visualElement: skippedElement });
-		const skippedConfig = typeof skippedThunk === 'function' ? skippedThunk() : skippedThunk;
-		expect(skippedConfig.duration).toBe(0);
+		const firstThunk = motionEnterIntro(node, { context: null, visualElement: skippedElement });
+		const firstConfig = typeof firstThunk === 'function' ? firstThunk() : firstThunk;
+		expect(firstConfig.duration).toBe(0);
 		expect(svelteTransition).not.toHaveBeenCalled();
+
+		// Subsequent re-entry on the same node animates normally
+		const reentryThunk = motionEnterIntro(node, { context: null, visualElement: skippedElement });
+		const reentryConfig = typeof reentryThunk === 'function' ? reentryThunk() : reentryThunk;
+		expect(reentryConfig.duration).toBe(250);
+		expect(reentryConfig.delay).toBe(20);
+		expect(svelteTransition).toHaveBeenCalledTimes(1);
+	});
+
+	it('resolves deferred native intro factory before wait-mode hides the node, and applies wait delay', () => {
+		const waitNode = document.createElement('div');
+		document.body.appendChild(waitNode);
+		const displayDuringFactory: string[] = [];
+		const deferredIntro = vi.fn(() => () => {
+			displayDuringFactory.push(waitNode.style.display);
+			return { delay: 20, duration: 250 };
+		});
 
 		const waitContext: MotionOutroContext = {
 			custom: undefined,
@@ -872,16 +902,113 @@ describe('motionExitOutro', () => {
 		};
 
 		const waitElement = {
-			current: node,
+			current: waitNode,
 			projection: undefined,
 			presenceContext: null,
 			blockInitialAnimation: false,
-			getProps: () => ({ transition: svelteTransition }),
+			getProps: () => ({ transition: deferredIntro }),
 		} as unknown as VisualElement<HTMLElement>;
 
-		const waitThunk = motionEnterIntro(node, { context: waitContext, visualElement: waitElement });
+		const waitThunk = motionEnterIntro(waitNode, { context: waitContext, visualElement: waitElement });
+		// Node is not hidden yet before the deferred factory measures it
+		expect(waitNode.style.display).not.toBe('none');
+
 		const waitConfig = typeof waitThunk === 'function' ? waitThunk() : waitThunk;
+		expect(displayDuringFactory).toEqual(['']);
+		expect(waitNode.style.display).toBe('none');
 		expect(waitConfig.duration).toBe(250);
 		expect(waitConfig.delay).toBe(420);
+	});
+
+	it('defers factory-returning native outro resolution (e.g. crossfade) until after registration', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const { context, reserve } = createContext();
+		const events: string[] = [];
+		const crossfadeLike = vi.fn(() => {
+			events.push('register-out');
+			return () => {
+				events.push('resolve-out');
+				return { duration: 300 };
+			};
+		});
+
+		const visualElement = {
+			current: node,
+			projection: undefined,
+			presenceContext: null,
+			prevPresenceContext: undefined,
+			animationState: { setActive: vi.fn(() => Promise.resolve()) },
+			values: new Map(),
+			children: new Set(),
+			getProps: () => ({ transition: crossfadeLike }),
+			getDefaultTransition: () => undefined,
+		} as unknown as VisualElement<HTMLElement>;
+
+		// Standalone without context preserves the factory thunk
+		const standaloneResult = motionExitOutro(node, { context: null, visualElement });
+		expect(typeof standaloneResult).toBe('function');
+		expect(events).toEqual(['register-out']);
+		const standaloneConfig = (standaloneResult as () => { duration?: number })();
+		expect(events).toEqual(['register-out', 'resolve-out']);
+		expect(standaloneConfig.duration).toBe(300);
+
+		// With AnimatePresence context: registers synchronously, resolves factory inside returned thunk
+		events.length = 0;
+		const presenceResult = motionExitOutro(node, { context, visualElement });
+		expect(typeof presenceResult).toBe('function');
+		expect(events).toEqual(['register-out']);
+		expect(reserve).not.toHaveBeenCalled();
+
+		// Incoming peer registers before Svelte calls the outro thunk
+		events.push('register-in');
+		const presenceConfig = (presenceResult as () => { duration?: number })();
+		expect(events).toEqual(['register-out', 'register-in', 'resolve-out']);
+		expect(presenceConfig.duration).toBe(300);
+		expect(reserve).toHaveBeenCalledWith(300);
+	});
+
+	it('preserves native Svelte transition timing when combined with a longer Motion exit', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const { context } = createContext();
+		const svelteTick = vi.fn();
+		const css = vi.fn((t: number) => `opacity: ${t}`);
+		const instantFade = vi.fn(() => ({ duration: 0, css, tick: svelteTick }));
+
+		const { visualElement } = createVisualElement(node, { duration: 1 });
+		visualElement.getProps = () => ({
+			exit: { x: 100, transition: { duration: 1 } },
+			transition: instantFade,
+		});
+
+		const rawInstant = motionExitOutro(node, { context, visualElement });
+		const instantConfig = typeof rawInstant === 'function' ? rawInstant() : rawInstant;
+		expect(instantConfig.duration).toBeGreaterThanOrEqual(1000);
+		// Instant Svelte transition holds final state (t=0, u=1) instead of stretching across 1000ms
+		expect(instantConfig.css?.(0.75, 0.25)).toBe('opacity: 0');
+		instantConfig.tick?.(0.75, 0.25);
+		expect(svelteTick).toHaveBeenCalledWith(0, 1);
+
+		// Shorter positive Svelte duration (200ms) inside a 1000ms Motion exit finishes at 200ms and holds
+		const shortCss = vi.fn((t: number) => `opacity: ${t}`);
+		const shortFade = vi.fn(() => ({ delay: 0, duration: 200, css: shortCss }));
+		const node2 = document.createElement('div');
+		document.body.appendChild(node2);
+		const { visualElement: ve2 } = createVisualElement(node2, { duration: 1 });
+		ve2.getProps = () => ({
+			exit: { x: 100, transition: { duration: 1 } },
+			transition: shortFade,
+		});
+
+		const rawShort = motionExitOutro(node2, { context, visualElement: ve2 });
+		const shortConfig = typeof rawShort === 'function' ? rawShort() : rawShort;
+		const d = shortConfig.duration ?? 1000;
+		// At 100ms elapsed (halfway through the 200ms fade): t = 0.5
+		const u100 = 100 / d;
+		expect(shortConfig.css?.(1 - u100, u100)).toBe('opacity: 0.5');
+		// At 500ms elapsed (well past 200ms): holds final state t = 0
+		const u500 = 500 / d;
+		expect(shortConfig.css?.(1 - u500, u500)).toBe('opacity: 0');
 	});
 });

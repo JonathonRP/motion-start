@@ -53,7 +53,7 @@ describe('public entry type surface', () => {
 		assertType<HTMLAttributes<HTMLDivElement>>({} as MotionSpreadProps);
 		assertType<SVGAttributes<SVGCircleElement>>({} as MotionSpreadProps);
 		assertType<MotionPreset>({} as ReturnType<PresetFn>);
-		assertType<TransitionConfig>({} as ReturnType<ExitFn>);
+		assertType<TransitionConfig | (() => TransitionConfig)>({} as ReturnType<ExitFn>);
 		assertType<TransitionConfig | (() => TransitionConfig)>({} as ReturnType<EnterFn>);
 
 		assertType<MotionAttachmentOptions>({

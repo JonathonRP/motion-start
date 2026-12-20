@@ -7,6 +7,7 @@ import {
 	createSvelteTransition,
 	fromSvelteSpring,
 	fromSvelteTransition,
+	invokeSvelteTransition,
 	isSvelteTransitionSpec,
 	resolveMotionTransition,
 	toSvelteTransition,
@@ -76,12 +77,27 @@ describe('toSvelteTransition', () => {
 		expect(fromObject.easing(0.5)).toBeCloseTo(0.25, 3);
 	});
 
-	test('maps inertia / decay transitions via the inertia generator', () => {
-		const result = toSvelteTransition({ type: 'inertia', velocity: 200, min: 0, max: 100 });
+	test('maps inertia / decay transitions via the inertia generator and normalizes actual endpoints', () => {
+		const bounded = toSvelteTransition({ type: 'inertia', velocity: 200, min: 0, max: 100 });
+		expect(bounded.duration).toBeGreaterThan(0);
+		expect(bounded.easing(0)).toBeCloseTo(0, 3);
+		expect(bounded.easing(1)).toBeCloseTo(1, 2);
 
-		expect(result.duration).toBeGreaterThan(0);
-		expect(result.easing(0)).toBeCloseTo(0, 3);
-		expect(result.easing(1)).toBeCloseTo(1, 2);
+		// Without max: 100, inertia settles at 160 — endpoint must still normalize to 1
+		const unbounded = toSvelteTransition({ type: 'inertia', velocity: 200 });
+		expect(unbounded.duration).toBeGreaterThan(0);
+		expect(unbounded.easing(0)).toBeCloseTo(0, 3);
+		expect(unbounded.easing(1)).toBeCloseTo(1, 3);
+	});
+
+	test('keeps default easeOut consistent when times offsets are provided without ease', () => {
+		const plain = toSvelteTransition({ duration: 1 });
+		const withTimes = toSvelteTransition({ duration: 1, times: [0, 1] });
+
+		expect(withTimes.duration).toBe(1000);
+		expect(withTimes.easing(0.25)).toBeCloseTo(plain.easing(0.25), 3);
+		expect(withTimes.easing(0.5)).toBeCloseTo(plain.easing(0.5), 3);
+		expect(withTimes.easing(0.75)).toBeCloseTo(plain.easing(0.75), 3);
 	});
 
 	test('maps tween transitions (named easing, cubic bezier, and Svelte easing functions)', () => {
@@ -225,5 +241,14 @@ describe('isSvelteTransitionSpec and resolveMotionTransition', () => {
 
 		const nativeTransition = { type: 'spring' as const, visualDuration: 0.4 };
 		expect(resolveMotionTransition(nativeTransition)).toBe(nativeTransition);
+	});
+
+	test('invokeSvelteTransition supplies an empty params object when params are omitted', () => {
+		const el = document.createElement('div');
+		const destructuring = (_node: Element, { duration = 200 }: { duration?: number }) => ({ duration });
+
+		expect(invokeSvelteTransition(destructuring, el, 'in')).toEqual({ duration: 200 });
+		expect(invokeSvelteTransition([destructuring], el, 'out')).toEqual({ duration: 200 });
+		expect(invokeSvelteTransition([destructuring, { duration: 450 }], el, 'in')).toEqual({ duration: 450 });
 	});
 });

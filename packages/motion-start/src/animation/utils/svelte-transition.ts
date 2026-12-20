@@ -104,6 +104,23 @@ export function isSvelteTransitionSpec(value: unknown): value is SvelteTransitio
 	return Array.isArray(value) && value.length >= 1 && value.length <= 2 && typeof value[0] === 'function';
 }
 
+function generatorToSvelteTiming(generator: KeyframeGenerator<number>): SvelteTransitionTiming {
+	const duration = Math.min(generator.calculatedDuration ?? calcGeneratorDuration(generator), maxGeneratorDuration);
+	if (!(duration > 0) || !Number.isFinite(duration)) {
+		return { duration: 0, easing: noop };
+	}
+
+	const start = generator.next(0).value;
+	const end = generator.next(duration).value;
+	const delta = end - start;
+
+	return {
+		duration,
+		easing: (progress: number) =>
+			delta === 0 ? progress : (generator.next(duration * progress).value - start) / delta,
+	};
+}
+
 /**
  * Converts any Motion transition (`spring`, `tween`, `keyframes`, `inertia`,
  * `decay`, `type: false`, a custom `GeneratorFactory`, or a `spring(...)`
@@ -117,23 +134,13 @@ export function isSvelteTransitionSpec(value: unknown): value is SvelteTransitio
  */
 export function toSvelteTransition(transition: MotionTransitionInput): SvelteTransitionTiming {
 	if (isKeyframeGenerator(transition)) {
-		const duration = Math.min(transition.calculatedDuration ?? calcGeneratorDuration(transition), maxGeneratorDuration);
-		if (!(duration > 0) || !Number.isFinite(duration)) {
-			return { duration: 0, easing: noop };
-		}
-
-		const start = transition.next(0).value;
-		const end = transition.next(duration).value;
-		const delta = end - start;
-
-		return {
-			duration,
-			easing: (progress: number) =>
-				delta === 0 ? progress : (transition.next(duration * progress).value - start) / delta,
-		};
+		return generatorToSvelteTiming(transition);
 	}
 
 	if (typeof transition === 'function') {
+		if (transition === inertia) {
+			return generatorToSvelteTiming(inertia({ keyframes: [0, 100] }));
+		}
 		const generated = createGeneratorEasing({}, 100, transition);
 		return {
 			duration: secondsToMilliseconds(generated.duration),
@@ -176,6 +183,10 @@ export function toSvelteTransition(transition: MotionTransitionInput): SvelteTra
 			typeof options.duration === 'number'
 				? { ...options, duration: secondsToMilliseconds(options.duration) }
 				: options;
+		if (generatorFactory === inertia) {
+			const normalized = generatorToSvelteTiming(inertia({ ...internalOptions, keyframes: [0, 100] }));
+			return withDelay(normalized.duration, normalized.easing);
+		}
 		const generated = createGeneratorEasing(internalOptions, 100, generatorFactory);
 		return withDelay(secondsToMilliseconds(generated.duration), generated.ease);
 	}
@@ -191,7 +202,11 @@ export function toSvelteTransition(transition: MotionTransitionInput): SvelteTra
 
 	const hasMultiSegmentEasing = Array.isArray(options.ease) && !isBezierDefinition(options.ease);
 	if (hasMultiSegmentEasing || Array.isArray(options.times)) {
-		const generated = createGeneratorEasing({ ...options, duration: durationMs }, 100, keyframesGenerator);
+		const generated = createGeneratorEasing(
+			{ ...options, ease: options.ease ?? easeOut, duration: durationMs },
+			100,
+			keyframesGenerator
+		);
 		return withDelay(secondsToMilliseconds(generated.duration), generated.ease);
 	}
 
@@ -316,10 +331,10 @@ export function invokeSvelteTransition(
 	direction: 'in' | 'out' | 'both'
 ): TransitionConfig | (() => TransitionConfig) {
 	if (typeof spec === 'function') {
-		return spec(node, undefined, { direction });
+		return spec(node, {}, { direction });
 	}
 	const [fn, params] = spec;
-	return fn(node, params, { direction });
+	return fn(node, params ?? {}, { direction });
 }
 
 /**

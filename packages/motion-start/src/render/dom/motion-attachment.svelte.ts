@@ -900,7 +900,7 @@ function createStandaloneOutroContext(params: MotionExitOptions): MotionOutroCon
  *
  * @public
  */
-export function motionExit(node: Element, params: MotionExitOptions = {}): TransitionConfig {
+export function motionExit(node: Element, params: MotionExitOptions = {}): TransitionConfig | (() => TransitionConfig) {
 	const visualElement = params.visualElement ?? visualElementStore.get(node);
 	const context = params.context ?? attachedOutroContexts.get(node) ?? createStandaloneOutroContext(params);
 
