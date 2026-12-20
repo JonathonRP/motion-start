@@ -3,6 +3,7 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
+import { resolveMotionTransition } from '../animation/utils/svelte-transition.js';
 import { frame, cancelFrame } from '../frameloop/index.js';
 import type { MotionConfigContext, ReducedMotionConfig } from '../context/MotionConfigContext.svelte.js';
 import { featureDefinitions } from '../motion/features/definitions.js';
@@ -692,7 +693,7 @@ export abstract class VisualElement<
 	 * Returns the defined default transition on this component.
 	 */
 	getDefaultTransition() {
-		return this.props.transition;
+		return resolveMotionTransition(this.props.transition);
 	}
 
 	getTransformPagePoint() {

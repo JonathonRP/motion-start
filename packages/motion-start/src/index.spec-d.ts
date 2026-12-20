@@ -1,24 +1,32 @@
 import type { Attachment } from 'svelte/attachments';
 import type { HTMLAttributes, SVGAttributes } from 'svelte/elements';
-import type { TransitionConfig } from 'svelte/transition';
+import type { SpringOptions as SvelteSpringOpts, TweenOptions } from 'svelte/motion';
+import type { FadeParams, FlyParams, fade, fly, TransitionConfig } from 'svelte/transition';
 import type {
 	attachMotion,
 	createMotionPreset,
+	createSvelteTransition,
+	fromSvelteSpring,
+	fromSvelteTransition,
 	getSpringOptions,
 	HTMLMotionProps,
 	MotionAttachmentOptions,
 	MotionExitOptions,
 	MotionPreset,
 	MotionSpreadProps,
+	MotionTransition,
 	motionEnter,
 	motionExit,
 	motionProps,
 	Spring,
 	SpringFactory,
 	SpringGenerator,
+	SvelteTransitionTiming,
 	spring,
 	springValue,
 	Transition,
+	Tween,
+	toSvelteTransition,
 } from './index.js';
 
 describe('public entry type surface', () => {
@@ -97,5 +105,46 @@ describe('public entry type surface', () => {
 		assertType<number>(resolved.stiffness);
 		assertType<number>(resolved.damping);
 		assertType<number>(resolved.mass);
+	});
+
+	it('supports bidirectional Svelte transition and svelte/motion interop types', () => {
+		const timing = ({} as typeof toSvelteTransition)({
+			type: 'spring',
+			visualDuration: 0.4,
+			bounce: 0.3,
+		});
+		assertType<SvelteTransitionTiming>(timing);
+		assertType<FadeParams>(timing);
+		assertType<FlyParams>({ y: 20, ...timing });
+		assertType<TweenOptions<number>>(timing);
+
+		const fromGen = ({} as typeof toSvelteTransition)(({} as typeof spring)(0.35, 0.2));
+		assertType<SvelteTransitionTiming>(fromGen);
+
+		const wrappedFly = ({} as typeof createSvelteTransition)({} as typeof fly, {
+			type: 'spring',
+			visualDuration: 0.35,
+			bounce: 0.25,
+		});
+		assertType<TransitionConfig>(wrappedFly({} as Element, { y: 16 }));
+
+		const motionTween = ({} as typeof fromSvelteTransition)({
+			duration: 400,
+			delay: 50,
+			easing: (t) => t,
+		});
+		assertType<Tween>(motionTween);
+
+		const motionSpring = ({} as typeof fromSvelteSpring)({
+			stiffness: 0.15,
+			damping: 0.8,
+			precision: 0.01,
+		} satisfies SvelteSpringOpts);
+		assertType<Spring>(motionSpring);
+
+		assertType<MotionTransition>({} as typeof fade);
+		assertType<MotionTransition>([{} as typeof fly, { y: 20, duration: 300 }] as const);
+		assertType<HTMLMotionProps<'div'>>({ transition: {} as typeof fade });
+		assertType<HTMLMotionProps<'div'>>({ transition: [{} as typeof fly, { y: 20 }] });
 	});
 });

@@ -37,6 +37,23 @@ export { inertia } from './animation/generators/inertia.js';
 export { keyframes } from './animation/generators/keyframes.js';
 
 /**
+ * Svelte transition & svelte/motion interop
+ */
+export {
+	createSvelteTransition,
+	fromSvelteSpring,
+	fromSvelteTransition,
+	isSvelteTransitionSpec,
+	type MotionTransitionInput,
+	type SvelteSpringOptions,
+	type SvelteTransitionFn,
+	type SvelteTransitionInput,
+	type SvelteTransitionSpec,
+	type SvelteTransitionTiming,
+	toSvelteTransition,
+} from './animation/utils/svelte-transition.js';
+
+/**
  * Utils
  */
 export { stagger } from './animation/utils/stagger.js';

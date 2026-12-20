@@ -102,3 +102,46 @@ subtree — including layout animations — use `useInstantTransition` or
 `MotionConfig reducedMotion="always"`.
 
 </Callout>
+
+## Svelte transition & `svelte/motion` interop
+
+Motion Start supports bidirectional interop with `svelte/transition` and `svelte/motion`:
+
+- **Motion → Svelte (`toSvelteTransition`, `createSvelteTransition`):** Convert any Motion
+  transition or generator (`spring`, `inertia`, `tween`, `spring(0.4, 0.3)`, or a custom
+  `GeneratorFactory`) into Svelte `{ delay?, duration, easing }` options (in milliseconds) for
+  `svelte/transition` (`fade`, `fly`, `scale`, `slide`, `blur`) or `svelte/motion`'s `Tween`:
+
+```svelte
+<script>
+	import { fly } from "svelte/transition";
+	import { Tween } from "svelte/motion";
+	import { createSvelteTransition, toSvelteTransition } from "motion-start";
+
+	const springFly = createSvelteTransition(fly, {
+		type: "spring",
+		visualDuration: 0.4,
+		bounce: 0.3
+	});
+
+	const progress = new Tween(0, toSvelteTransition({ type: "spring", visualDuration: 0.4, bounce: 0.25 }));
+</script>
+
+<div transition:springFly={{ y: 20 }} />
+```
+
+- **Svelte → Motion (`fromSvelteTransition`, `fromSvelteSpring`, or native `transition`):** Pass a
+  Svelte transition directly (`transition={fade}` or `transition={[fly, { y: 20 }]}`) to `<motion.*>`
+  or `<MotionConfig>`, or convert Svelte timing/spring options into Motion `Transition` objects:
+
+```svelte
+<script>
+	import { cubicOut } from "svelte/easing";
+	import { fade, fly } from "svelte/transition";
+	import { fromSvelteSpring, fromSvelteTransition, motion } from "motion-start";
+</script>
+
+<motion.div transition={[fly, { y: 20, duration: 300 }]} />
+<motion.div animate={{ x: 100 }} transition={fromSvelteTransition({ duration: 400, easing: cubicOut })} />
+<motion.div animate={{ scale: 1.1 }} transition={fromSvelteSpring({ stiffness: 0.15, damping: 0.8 })} />
+```

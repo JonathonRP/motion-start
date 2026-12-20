@@ -6,6 +6,7 @@ Copyright (c) 2018 Framer B.V.
 import type { Properties } from 'csstype';
 import type { SVGAttributes } from 'svelte/elements';
 import type { VariableKeyframesDefinition } from './animation/types.js';
+import type { SvelteTransitionSpec } from './animation/utils/svelte-transition.js';
 import type { Easing } from './easing/types.js';
 import type { CustomStyles, SVGPathProperties, TransformProperties } from './motion/types.js';
 
@@ -972,6 +973,15 @@ export type TransitionMap = Orchestration &
  * @public
  */
 export type Transition = (Orchestration & Repeat & TransitionDefinition) | (Orchestration & Repeat & TransitionMap);
+
+/**
+ * Component transition prop accepted by `<motion.*>`, `motionProps`, `attachMotion`,
+ * and `<MotionConfig>` — accepts either a Motion `Transition` object or a Svelte
+ * transition (`fade` or `[fly, { y: 20 }]`).
+ *
+ * @public
+ */
+export type MotionTransition = Transition | SvelteTransitionSpec;
 
 export type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;
 

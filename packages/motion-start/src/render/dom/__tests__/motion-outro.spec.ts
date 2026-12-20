@@ -760,4 +760,128 @@ describe('motionExitOutro', () => {
 		expect(node.style.pointerEvents).toBe('');
 		expect(document.querySelectorAll('style[data-motion-pop-style]')).toHaveLength(beforeStyles);
 	});
+
+	it('runs a Svelte transition passed on props.transition for standalone enter and exit without AnimatePresence', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const css = vi.fn((t: number) => `opacity: ${t}`);
+		const svelteTransition = vi.fn((_el: Element, params?: { duration?: number; delay?: number }) => ({
+			delay: params?.delay ?? 25,
+			duration: params?.duration ?? 320,
+			css,
+		}));
+
+		const visualElement = {
+			current: node,
+			projection: undefined,
+			presenceContext: null,
+			prevPresenceContext: undefined,
+			animationState: { setActive: vi.fn(() => Promise.resolve()) },
+			values: new Map(),
+			children: new Set(),
+			getProps: () => ({ transition: [svelteTransition, { duration: 280, delay: 40 }] }),
+			getDefaultTransition: () => undefined,
+		} as unknown as VisualElement<HTMLElement>;
+
+		const introThunk = motionEnterIntro(node, { context: null, visualElement });
+		const introConfig = typeof introThunk === 'function' ? introThunk() : introThunk;
+		expect(introConfig.duration).toBe(280);
+		expect(introConfig.delay).toBe(40);
+		expect(introConfig.css).toBe(css);
+		expect(svelteTransition).toHaveBeenCalledWith(node, { duration: 280, delay: 40 }, { direction: 'in' });
+
+		const exitConfig = motionExitOutro(node, { context: null, visualElement });
+		expect(exitConfig.duration).toBe(280);
+		expect(exitConfig.delay).toBe(40);
+		expect(exitConfig.css).toBe(css);
+		expect(svelteTransition).toHaveBeenCalledWith(node, { duration: 280, delay: 40 }, { direction: 'out' });
+	});
+
+	it('coordinates Svelte transition exits with AnimatePresence and waits for tick(0) before completing', async () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const { complete, context, reserve } = createContext(true, 'popLayout');
+		const svelteTick = vi.fn();
+		const css = vi.fn((t: number) => `opacity: ${t}`);
+		const svelteTransition = vi.fn(() => ({
+			delay: 50,
+			duration: 300,
+			css,
+			tick: svelteTick,
+		}));
+
+		const visualElement = {
+			current: node,
+			projection: undefined,
+			presenceContext: null,
+			prevPresenceContext: undefined,
+			animationState: { setActive: vi.fn(() => Promise.resolve()) },
+			values: new Map(),
+			children: new Set(),
+			getProps: () => ({ transition: svelteTransition }),
+			getDefaultTransition: () => undefined,
+		} as unknown as VisualElement<HTMLElement>;
+
+		const config = motionExitOutro(node, { context, visualElement });
+		expect(config.delay).toBe(50);
+		expect(config.duration).toBe(300);
+		expect(config.css).toBe(css);
+		expect(reserve).toHaveBeenCalledWith(350);
+		expect(node.dataset.motionPopId).toBeDefined();
+
+		// exitAnimation resolved immediately (no Motion exit prop), but Svelte outro is still running
+		await Promise.resolve();
+		expect(complete).not.toHaveBeenCalled();
+
+		config.tick?.(0.5, 0.5);
+		expect(svelteTick).toHaveBeenCalledWith(0.5, 0.5);
+		expect(complete).not.toHaveBeenCalled();
+
+		config.tick?.(0, 1);
+		expect(svelteTick).toHaveBeenCalledWith(0, 1);
+		expect(complete).toHaveBeenCalledTimes(1);
+		expect(complete).toHaveBeenCalledWith(expect.any(String), true);
+	});
+
+	it('skips Svelte intro when initial={false} or blockInitialAnimation is set, and delays intro in wait mode', () => {
+		const node = document.createElement('div');
+		document.body.appendChild(node);
+		const svelteTransition = vi.fn(() => ({ delay: 20, duration: 250 }));
+
+		const skippedElement = {
+			current: node,
+			projection: undefined,
+			presenceContext: null,
+			blockInitialAnimation: false,
+			getProps: () => ({ initial: false, transition: svelteTransition }),
+		} as unknown as VisualElement<HTMLElement>;
+
+		const skippedThunk = motionEnterIntro(node, { context: null, visualElement: skippedElement });
+		const skippedConfig = typeof skippedThunk === 'function' ? skippedThunk() : skippedThunk;
+		expect(skippedConfig.duration).toBe(0);
+		expect(svelteTransition).not.toHaveBeenCalled();
+
+		const waitContext: MotionOutroContext = {
+			custom: undefined,
+			mode: 'wait',
+			presenceAffectsLayout: true,
+			begin: () => vi.fn(),
+			reserve: vi.fn(),
+			remaining: () => 400,
+			waitForExit: () => Promise.resolve(),
+		};
+
+		const waitElement = {
+			current: node,
+			projection: undefined,
+			presenceContext: null,
+			blockInitialAnimation: false,
+			getProps: () => ({ transition: svelteTransition }),
+		} as unknown as VisualElement<HTMLElement>;
+
+		const waitThunk = motionEnterIntro(node, { context: waitContext, visualElement: waitElement });
+		const waitConfig = typeof waitThunk === 'function' ? waitThunk() : waitThunk;
+		expect(waitConfig.duration).toBe(250);
+		expect(waitConfig.delay).toBe(420);
+	});
 });

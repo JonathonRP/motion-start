@@ -6,7 +6,7 @@ Copyright (c) 2018 Framer B.V.
 import { getContext, setContext } from 'svelte';
 import type { TransformPoint } from '../projection/geometry/types.js';
 import type { CreateVisualElement } from '../render/types.js';
-import type { Transition } from '../types.js';
+import type { MotionTransition } from '../types.js';
 
 export type ReducedMotionConfig = 'always' | 'never' | 'user';
 
@@ -30,7 +30,7 @@ export interface MotionConfigContext {
 	 *
 	 * @public
 	 */
-	transition?: Transition;
+	transition?: MotionTransition;
 
 	/**
 	 * If true, will respect the device prefersReducedMotion setting by switching

@@ -7,6 +7,8 @@ const context = useMotionConfigContext();
 <output data-testid="lazy-renderer">{context.renderer ? 'loaded' : 'pending'}</output>
 <output data-testid="lazy-strict">{String(context.strict)}</output>
 <output data-testid="config-transition"
-	>{context.transition && 'duration' in context.transition ? context.transition.duration : ''}</output
+	>{context.transition && typeof context.transition === 'object' && 'duration' in context.transition
+		? context.transition.duration
+		: ''}</output
 >
 <output data-testid="config-reduced-motion">{context.reducedMotion ?? ''}</output>

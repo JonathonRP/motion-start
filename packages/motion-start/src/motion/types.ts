@@ -9,7 +9,7 @@ import type { AnimationControls } from '../animation/types.js';
 import type { DraggableProps } from '../gestures/drag/types.js';
 import type { FocusHandlers, HoverHandlers, PanHandlers, TapHandlers } from '../gestures/types.js';
 import type { EventProps } from '../render/types.js';
-import type { Omit, Target, TargetAndTransition, Transition, Variants } from '../types.js';
+import type { MotionTransition, Omit, Target, TargetAndTransition, Variants } from '../types.js';
 import type { MotionValue } from '../value/index.js';
 import type { LayoutProps } from './features/layout/types.js';
 import type { ViewportProps } from './features/viewport/types.js';
@@ -219,7 +219,7 @@ export interface AnimationProps {
 	 * <motion.div transition={spring} animate={{ scale: 1.2 }} />
 	 * ```
 	 */
-	transition?: Transition;
+	transition?: MotionTransition;
 }
 
 /**

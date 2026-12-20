@@ -163,6 +163,7 @@ export type {
 	Inertia,
 	Keyframes,
 	KeyframesTarget,
+	MotionTransition,
 	None,
 	Orchestration,
 	Repeat,

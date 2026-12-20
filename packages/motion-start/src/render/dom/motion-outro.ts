@@ -1,6 +1,12 @@
 import { tick } from 'svelte';
 import type { TransitionConfig } from 'svelte/transition';
 import { getValueTransition } from '../../animation/utils/get-value-transition.js';
+import {
+	invokeSvelteTransition,
+	isSvelteTransitionSpec,
+	resolveSvelteTransitionConfig,
+	type SvelteTransitionSpec,
+} from '../../animation/utils/svelte-transition.js';
 import { applyPopLayout, removePopLayout } from '../../components/AnimatePresence/PopChild/pop-layout.js';
 import type { MotionOutroContext } from '../../context/OutroContext.svelte.js';
 import type { PresenceContext } from '../../context/PresenceContext.svelte.js';
@@ -509,6 +515,13 @@ function hasExitingAncestor(motionNode: Element) {
 	return false;
 }
 
+function getSvelteTransitionSpec(
+	visualElement?: VisualElement<HTMLElement | SVGElement | unknown>
+): SvelteTransitionSpec | undefined {
+	const transition = visualElement?.getProps().transition;
+	return isSvelteTransitionSpec(transition) ? transition : undefined;
+}
+
 export function motionEnterIntro(
 	node: Element,
 	{ context, visualElement }: MotionOutroParams
@@ -543,19 +556,55 @@ export function motionEnterIntro(
 	restoreWaitDisplay(motionNode);
 	visualElement?.animationState?.setActive('exit', false);
 
+	const svelteSpec = getSvelteTransitionSpec(visualElement);
+	const shouldSkipIntro =
+		visualElement?.getProps().initial === false ||
+		(visualElement as { blockInitialAnimation?: boolean } | undefined)?.blockInitialAnimation === true;
+	const svelteIntroResult =
+		svelteSpec && !shouldSkipIntro ? invokeSvelteTransition(svelteSpec, motionNode, 'in') : undefined;
+
 	if (context?.mode === 'wait') {
 		deferLayoutUntilExitsComplete(motionNode, context);
 	}
 
-	return () => ({ duration: 0 });
+	if (!svelteIntroResult) {
+		return () => ({ duration: 0 });
+	}
+
+	return () => {
+		const resolved = resolveSvelteTransitionConfig(svelteIntroResult);
+		const waitDelay = context?.mode === 'wait' ? context.remaining() : 0;
+		if (waitDelay > 0) {
+			return {
+				...resolved,
+				delay: (resolved.delay ?? 0) + waitDelay,
+			};
+		}
+		return resolved;
+	};
 }
 
 export function motionExitOutro(node: Element, { context, visualElement }: MotionOutroParams): TransitionConfig {
-	if (!context || !visualElement) return { duration: 0 };
+	if (!visualElement) return { duration: 0 };
+
+	const svelteSpec = getSvelteTransitionSpec(visualElement);
+	if (!context) {
+		if (!svelteSpec) return { duration: 0 };
+		const motionNode = getMotionNode(node, visualElement);
+		return resolveSvelteTransitionConfig(invokeSvelteTransition(svelteSpec, motionNode, 'out'));
+	}
 
 	const element = visualElement;
 	const outroContext = context;
 	const motionNode = getMotionNode(node, element);
+	const svelteConfig = svelteSpec
+		? resolveSvelteTransitionConfig(invokeSvelteTransition(svelteSpec, motionNode, 'out'))
+		: undefined;
+	const svelteDelay = svelteConfig?.delay ?? 0;
+	const svelteDuration = svelteConfig?.duration ?? 0;
+	const svelteTotal = svelteDelay + svelteDuration;
+	const hasSvelteExit = svelteTotal > 0;
+
 	const complete = context.begin();
 	let previousPointerEvents = '';
 	let completed = false;
@@ -597,9 +646,15 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 	const exitAnimation = element.animationState?.setActive('exit', true) ?? Promise.resolve();
 	const layoutDuration = getConfiguredLayoutDuration(element);
 	const exitDuration = getExitDuration(element, ignoredAnimations);
-	const duration = retainThroughCompletion(exitDuration > 0 ? exitDuration + getFrameElapsed() : 0);
+	const motionDuration = retainThroughCompletion(exitDuration > 0 ? exitDuration + getFrameElapsed() : 0);
+	const duration = hasSvelteExit
+		? motionDuration > svelteTotal
+			? motionDuration - svelteDelay
+			: svelteDuration
+		: motionDuration;
+	const totalDuration = svelteDelay + duration;
 
-	if (duration > 0 && motionNode instanceof HTMLElement) {
+	if (totalDuration > 0 && motionNode instanceof HTMLElement) {
 		previousPointerEvents = motionNode.style.pointerEvents;
 		motionNode.dataset.motionPrevPointerEvents = previousPointerEvents;
 		motionNode.style.pointerEvents = 'none';
@@ -613,7 +668,7 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 	// nested element on every navigation.
 	// Likewise, a node with nothing to animate out detaches immediately and
 	// must not inject a `popLayout` stylesheet on every toggle.
-	const poppedLayout = duration > 0 && context.mode === 'popLayout' && !hasExitingAncestor(motionNode);
+	const poppedLayout = totalDuration > 0 && context.mode === 'popLayout' && !hasExitingAncestor(motionNode);
 	if (poppedLayout) {
 		// Deliberately not captured for release at the end of the outro. Svelte
 		// keeps the node mounted past its transition (see `finish`), and putting
@@ -631,21 +686,25 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 	pendingExitFinish.set(motionNode, () => finish(false));
 	exitAnimation.then(
 		() => {
-			if (layoutDuration === 0) finish();
+			if (layoutDuration === 0 && !hasSvelteExit) finish();
 		},
 		() => {
 			completedExit = false;
-			if (layoutDuration === 0) finish(false);
+			if (layoutDuration === 0 && !hasSvelteExit) finish(false);
 		}
 	);
 
-	if (duration > 0) {
-		context.reserve(duration);
+	if (totalDuration > 0) {
+		context.reserve(totalDuration);
 	}
 
 	return {
 		duration,
-		tick(t) {
+		...(svelteConfig?.delay !== undefined ? { delay: svelteConfig.delay } : {}),
+		...(svelteConfig?.easing !== undefined ? { easing: svelteConfig.easing } : {}),
+		...(svelteConfig?.css !== undefined ? { css: svelteConfig.css } : {}),
+		tick(t, u) {
+			svelteConfig?.tick?.(t, u);
 			if (t === 0) {
 				if (motionNode instanceof HTMLElement && motionNode.dataset.motionPrevPointerEvents !== undefined) {
 					motionNode.style.pointerEvents = previousPointerEvents;
@@ -665,7 +724,7 @@ export function motionExitOutro(node: Element, { context, visualElement }: Motio
 				// `layoutInvalidation.invalidate()` and `onExitComplete` outside the
 				// render reaction and preserves `activeOutros` / `pendingExitFinish`
 				// while the rest of the exiting subtree initializes.
-				if (duration === 0) {
+				if (totalDuration === 0) {
 					queueMicrotask(() => finish(completedExit));
 				} else {
 					finish(completedExit);
