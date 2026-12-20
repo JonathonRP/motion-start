@@ -27,7 +27,12 @@ export * from './easing/types.js';
 /**
  * Animation generators
  */
-export { spring } from './animation/generators/spring/index.js';
+export {
+	getSpringOptions,
+	type SpringFactory,
+	type SpringGenerator,
+	spring,
+} from './animation/generators/spring/index.js';
 export { inertia } from './animation/generators/inertia.js';
 export { keyframes } from './animation/generators/keyframes.js';
 
