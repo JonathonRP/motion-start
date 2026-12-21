@@ -179,35 +179,38 @@ Read more in [Reorder](/docs/components/reorder).
 
 ## Dashboard widgets
 
-Combine `LayoutGroup`, `layout`, and `MotionValue` transforms (`x`, `y`, `scale`) for a 2D
-variable-size widget grid (`1×1`, `2×1`, `1×2`, `2×2`). Dragging starts tethered to the border of
-the card's current slot with rubber-band resistance; once you pull past the border threshold, the
-card breaks free into full 2D drag and reorders directionally as surrounding cards reflow via
-`layout`. Click any card's size badge to resize it live, or use arrow keys when focused.
+Combine `Reorder.Board`, horizontal `Reorder.Group` rows (`axis="x"`), and `Reorder.Item` with
+elastic `dragConstraints` for variable-size dashboard cards. Each card starts tethered to its own
+border (`dragConstraints={{ top: 0, right: 0, bottom: 0, left: 0 }}`, `dragElastic={0.18}`); once
+your pull overcomes the card's border threshold, `dragConstraints` releases to `false` so the card
+breaks free to reorder horizontally within its row or cross into any other row. Click any card's
+size badge to resize it live, or use arrow keys when focused.
 
 <DemoContainer class="py-8">
 	<DashboardWidgetsDemo />
 </DemoContainer>
 
 ```svelte
-<LayoutGroup id="dashboard-widgets">
-	<div class="grid auto-rows-[104px] grid-cols-2 grid-flow-dense gap-3 sm:grid-cols-4">
-		{#each widgets as widget (widget.id)}
-			<motion.div
-				layout={activeId !== widget.id}
-				transition={{ layout: { type: "spring", visualDuration: 0.34, bounce: 0.2 } }}
-				class={SIZE_CLASSES[widget.size]}
-			>
-				<motion.article style={{ x: mv.x, y: mv.y, scale: mv.scale }}>
+<Reorder.Board canMove={(card) => brokenFreeId === card.id}>
+	{#each rows as row (row.id)}
+		<Reorder.Group axis="x" values={row.items} onReorder={(next) => (row.items = next)}>
+			{#snippet children({ item: widget })}
+				<Reorder.Item
+					value={widget}
+					dragConstraints={brokenFreeId === widget.id ? false : { top: 0, right: 0, bottom: 0, left: 0 }}
+					dragElastic={0.18}
+					onDrag={(_event, info) => maybeBreakFree(widget, info)}
+					class={SIZE_CLASSES[widget.size]}
+				>
 					<!-- widget content -->
-				</motion.article>
-			</motion.div>
-		{/each}
-	</div>
-</LayoutGroup>
+				</Reorder.Item>
+			{/snippet}
+		</Reorder.Group>
+	{/each}
+</Reorder.Board>
 ```
 
-Read more in [Layout animations](/docs/animation/layout).
+Read more in [Reorder](/docs/components/reorder).
 
 ## Motion values
 

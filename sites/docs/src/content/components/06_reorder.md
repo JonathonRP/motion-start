@@ -110,3 +110,7 @@ Dragging is a pointer gesture, so bind the arrow keys to the same column moves â
 on the board above and pressing the arrow keys.
 
 </Callout>
+
+`Reorder.Board` also works with horizontal `Reorder.Group axis="x"` rows and variable-size items
+paired with elastic `dragConstraints` â€” see the
+[Dashboard widgets example](/docs/examples#dashboard-widgets).
