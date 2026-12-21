@@ -15,6 +15,7 @@ section: Getting Started
 	import PresenceDemo from "$lib/components/demos/presence-demo.svelte";
 	import ReorderDemo from "$lib/components/demos/reorder-demo.svelte";
 	import KanbanDemo from "$lib/components/demos/kanban-demo.svelte";
+	import DashboardWidgetsDemo from "$lib/components/demos/dashboard-widgets-demo.svelte";
 	import MotionValueDemo from "$lib/components/demos/motion-value-demo.svelte";
 </script>
 
@@ -175,6 +176,38 @@ Each column owns its own array of cards. When a dragged card crosses into anothe
 gesture to the target list.
 
 Read more in [Reorder](/docs/components/reorder).
+
+## Dashboard widgets
+
+Combine `LayoutGroup`, `layout`, and `MotionValue` transforms (`x`, `y`, `scale`) for a 2D
+variable-size widget grid (`1×1`, `2×1`, `1×2`, `2×2`). Dragging starts tethered to the border of
+the card's current slot with rubber-band resistance; once you pull past the border threshold, the
+card breaks free into full 2D drag and reorders directionally as surrounding cards reflow via
+`layout`. Click any card's size badge to resize it live, or use arrow keys when focused.
+
+<DemoContainer class="py-8">
+	<DashboardWidgetsDemo />
+</DemoContainer>
+
+```svelte
+<LayoutGroup id="dashboard-widgets">
+	<div class="grid auto-rows-[104px] grid-cols-2 grid-flow-dense gap-3 sm:grid-cols-4">
+		{#each widgets as widget (widget.id)}
+			<motion.div
+				layout={activeId !== widget.id}
+				transition={{ layout: { type: "spring", visualDuration: 0.34, bounce: 0.2 } }}
+				class={SIZE_CLASSES[widget.size]}
+			>
+				<motion.article style={{ x: mv.x, y: mv.y, scale: mv.scale }}>
+					<!-- widget content -->
+				</motion.article>
+			</motion.div>
+		{/each}
+	</div>
+</LayoutGroup>
+```
+
+Read more in [Layout animations](/docs/animation/layout).
 
 ## Motion values
 

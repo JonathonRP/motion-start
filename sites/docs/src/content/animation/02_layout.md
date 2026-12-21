@@ -68,7 +68,9 @@ and the second mounts.
 ```
 
 Wrap the group in [`LayoutGroup`](/docs/components/layout-group) when the shared elements live in
-different components, or when sibling components need to re-measure together.
+different components, or when sibling components need to re-measure together. For a 2D
+variable-size grid combining `LayoutGroup`, `layout`, and border-constrained breakaway dragging,
+see the [Dashboard widgets example](/docs/examples#dashboard-widgets).
 
 <Callout type="warning" title="Migrating from AnimateSharedLayout">
 
