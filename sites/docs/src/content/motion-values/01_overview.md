@@ -29,26 +29,29 @@ lets you read velocity, chain values together, and drive animations without trig
 
 ## The MotionValue API
 
-| Method              | Description                                                     |
-| ------------------- | ---------------------------------------------------------------- |
-| `get()`             | The current value.                                              |
-| `set(v)`            | Set the value, without animating.                               |
-| `jump(v)`           | Set the value and reset velocity.                               |
-| `getVelocity()`     | Velocity per second.                                            |
-| `on("change", cb)`  | Subscribe to changes. Returns an unsubscribe function.          |
-| `isAnimating()`     | Whether an animation is currently driving the value.            |
-| `stop()`            | Stop the active animation.                                      |
+| Method / Property   | Description                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `get()`             | The current value (non-reactive).                                                  |
+| `current`           | Reactive Svelte 5 getter — reading inside `$derived`, `$effect`, or markup tracks updates without triggering animations to stop on unmount. |
+| `set(v)`            | Set the value, without animating.                                                  |
+| `jump(v)`           | Set the value and reset velocity.                                                  |
+| `getVelocity()`     | Velocity per second.                                                               |
+| `on("change", cb)`  | Subscribe to changes. Returns an unsubscribe function.                             |
+| `isAnimating()`     | Whether an animation is currently driving the value.                               |
+| `stop()`            | Stop the active animation.                                                         |
 
 Because updates bypass Svelte's reactivity, changing a motion value re-renders nothing — it writes
 straight to the DOM on the next frame.
 
-## Available hooks
+## Available hooks & primitives
 
-| Hook                    | Description                                                             |
+| Export                  | Description                                                             |
 | ----------------------- | ------------------------------------------------------------------------ |
 | `useMotionValue`        | Create a motion value.                                                  |
 | `useTransform`          | Map one or more values into a new one.                                   |
 | `useSpring`             | A value that springs towards its target.                                 |
+| `springValue` / `attachSpring` | Standalone spring value and follower attachment (no component context needed). |
+| `followValue` / `attachFollow` | Standalone animated value/follower using any `JSAnimation` transition. |
 | `useMotionTemplate`     | Compose values into a string, e.g. a `filter` or `background`.           |
 | `useScroll`             | Scroll offset and progress values.                                       |
 | `useTime`               | Milliseconds elapsed, updated every frame.                               |

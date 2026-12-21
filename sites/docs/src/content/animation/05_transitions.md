@@ -33,6 +33,22 @@ spring; colours, opacity and non-physical values default to a tween.
 | `restSpeed` / `restDelta` | Thresholds at which the animation is considered done.                                     |
 | `velocity`       | Initial velocity.                                                                                  |
 
+### CSS `spring()` shorthand & `getSpringOptions`
+
+`spring(visualDuration, bounce)` returns a spring generator whose `.toString()` formats a CSS
+duration and `linear(...)` easing string for CSS transitions or animations, and `getSpringOptions`
+resolves time-based options into physical `stiffness`, `damping`, and `mass`:
+
+```ts
+import { getSpringOptions, spring } from "motion-start";
+
+const cssSpring = spring(0.4, 0.3).toString();
+// e.g. "650ms linear(0, 0.2512, ...)"
+
+const physics = getSpringOptions({ visualDuration: 0.4, bounce: 0.25 });
+// { stiffness, damping, mass, ... }
+```
+
 ## Tween
 
 ```svelte
@@ -40,8 +56,22 @@ spring; colours, opacity and non-physical values default to a tween.
 ```
 
 `ease` accepts a named easing (`"linear"`, `"easeIn"`, `"easeOut"`, `"easeInOut"`, `"circIn"`,
-`"backOut"`, `"anticipate"`, …), a cubic bezier array such as `[0.17, 0.67, 0.83, 0.67]`, or a
-custom function.
+`"backOut"`, `"anticipate"`, …), a cubic bezier array such as `[0.17, 0.67, 0.83, 0.67]`, or any
+`(t: number) => number` function — including functions from `svelte/easing`.
+
+```svelte
+<script>
+	import { cubicOut } from "svelte/easing";
+	import { motion } from "motion-start";
+</script>
+
+<motion.div animate={{ x: 100 }} transition={{ duration: 0.4, ease: cubicOut }} />
+```
+
+This works in both directions: Motion Start's exported easing functions (`easeOut`, `backOut`,
+`circInOut`, `anticipate`, `cubicBezier(...)`, `steps(...)`) are standard `(t: number) => number`
+functions, so they also work directly in `svelte/transition` (`fade`, `fly`, `scale`) and
+`svelte/motion`'s `Tween`.
 
 Other tween options: `delay`, `repeat`, `repeatType` (`"loop"` | `"reverse"` | `"mirror"`),
 `repeatDelay`, and `times` for keyframe positions.

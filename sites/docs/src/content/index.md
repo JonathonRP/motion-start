@@ -9,10 +9,10 @@ section: Getting Started
 	import GestureDemo from "$lib/components/demos/gesture-demo.svelte";
 </script>
 
-**Motion Start** is a declarative animation library for Svelte 5, built as a port of
-[Framer Motion](https://motion.dev) `11.11.11`. You describe the state you want an element to be in
-and Motion Start works out how to get there — including layout changes, gestures, scroll, and
-enter/exit animations.
+**Motion Start** is a declarative animation library for Svelte 5, ported from
+[Motion](https://motion.dev) (`framer-motion@11.11.11` with Motion v12 animation, spring, and
+value updates). You describe the state you want an element to be in and Motion Start works out how
+to get there — including layout changes, gestures, scroll, and enter/exit animations.
 
 <DemoContainer class="flex justify-center py-10">
 	<GestureDemo />
@@ -41,16 +41,19 @@ Motion Start is currently in alpha. APIs may still change and you should expect 
 
 ## What's new in 0.2
 
-`0.2.0-next.0` is a rewrite against `framer-motion@11.11.11` (previously `4.0.3`) on Svelte 5 runes.
+`0.2.0-next.*` is a Svelte 5 runes rewrite ported from `framer-motion@11.11.11` and updated with
+Motion v12's animator architecture, spring generator, and value primitives.
 
 **New**
 
-- `Reorder.Group` / `Reorder.Item` for drag-to-reorder lists.
+- Svelte 5 attachment and SSR-spread APIs: `attachMotion`, `motionProps`, `createMotionPreset`, `motionEnter`, and `motionExit`.
+- `Reorder.Group`, `Reorder.Item`, and cross-list `Reorder.Board` for drag-to-reorder lists and Kanban boards.
 - `LayoutGroup` and the full projection engine, replacing `AnimateSharedLayout`.
 - `AnimatePresence` `mode` (`sync` | `wait` | `popLayout`) and `usePresenceData`.
-- WAAPI-accelerated animations, `animate()` sequences, and `stagger()`.
+- Motion v12 spring updates: `visualDuration`, negative `bounce` (`-1` to `1`), `spring(visualDuration, bounce)` CSS `linear()` shorthand, and `getSpringOptions`.
+- WAAPI-accelerated animations (including browser-only CSS colors like `oklch()` and `color-mix()`), `animate()` sequences, and `stagger()`.
 - Scroll (`useScroll`), viewport (`whileInView`) and `useInView` support.
-- Motion value hooks: `useTime`, `useVelocity`, `useWillChange`, `useAnimate`, `useAnimateMini`.
+- Motion value hooks and primitives: `MotionValue.current` reactive reads, `springValue`, `attachSpring`, `followValue`, `attachFollow`, `useTime`, `useVelocity`, `useWillChange`, `useAnimate`, `useAnimateMini`.
 - Subpath entries: `motion-start/dom`, `/mini`, `/m`, `/client`, `/projection`.
 
 **Changed**

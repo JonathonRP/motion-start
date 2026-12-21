@@ -94,6 +94,13 @@ animation isn't driven by an `exit` prop.
 
 `usePresenceData` reads the `custom` value from the nearest `AnimatePresence`.
 
+## Using with `attachMotion` / `motionProps`
+
+Plain elements animated with [`attachMotion` or `motionProps`](/docs/components/attachments)
+participate in `<AnimatePresence>` (including `mode="wait"` and `mode="popLayout"`) by adding
+`in:motionEnter|global` and `out:motionExit|global`. `out:motionExit|global` also works standalone
+without `<AnimatePresence>`.
+
 <Callout type="warning" title="Migrating">
 
 `presenceAffectsLayout` was a no-op before `0.1.21` and now behaves as documented. If you relied on

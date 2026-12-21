@@ -42,9 +42,10 @@ Outside of a component, subscribe directly and clean up yourself:
 const unsubscribe = x.on("change", (latest) => console.log(latest));
 ```
 
-<Callout type="note" title="No re-renders">
+<Callout type="note" title="No re-renders by default">
 
-Motion value changes don't trigger Svelte reactivity. If you need a change to update the UI, copy it
-into `$state` inside the handler — but prefer driving the DOM with motion values where you can.
+`x.get()` and event handlers don't trigger Svelte re-renders. When you *do* want reactive UI
+updates, read `x.current` inside markup, `$derived`, or `$effect` — and prefer driving the DOM
+directly via `style={{ x }}` wherever possible.
 
 </Callout>
