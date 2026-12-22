@@ -400,9 +400,10 @@ export class VisualElementDragControls {
 	}
 
 	private startAnimation(velocity: Point) {
-		const { drag, dragMomentum, dragElastic, dragTransition, dragSnapToOrigin, onDragTransitionEnd } = this.getProps();
+		const { drag, dragConstraints, dragMomentum, dragElastic, dragTransition, dragSnapToOrigin, onDragTransitionEnd } =
+			this.getProps();
 
-		const constraints: Partial<ResolvedConstraints> = this.constraints || {};
+		const constraints: Partial<ResolvedConstraints> = (dragConstraints !== false && this.constraints) || {};
 
 		const momentumAnimations = eachAxis((axis) => {
 			if (!shouldDrag(axis, drag, this.currentDirection)) {

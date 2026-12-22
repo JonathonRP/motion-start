@@ -121,4 +121,41 @@ describe('VisualElementDragControls dynamic dragConstraints release', () => {
 		expect(x.get()).toBeCloseTo(30, 4);
 		expect(y.get()).toBeCloseTo(15, 4);
 	});
+
+	test('ignores cached constraints in startAnimation when dragConstraints becomes false before release', async () => {
+		const props: Record<string, unknown> = {
+			drag: true,
+			dragConstraints: { top: 0, right: 0, bottom: 0, left: 0 },
+			dragElastic: 0.2,
+		};
+
+		const { visualElement } = createMockVisualElement(props);
+		const controls = new VisualElementDragControls(visualElement);
+
+		(controls as unknown as { resolveConstraints: () => void }).resolveConstraints();
+
+		const startAxisSpy = vi
+			.spyOn(
+				controls as unknown as {
+					startAxisValueAnimation: (axis: 'x' | 'y', transition: Record<string, unknown>) => Promise<void>;
+				},
+				'startAxisValueAnimation'
+			)
+			.mockResolvedValue(undefined);
+
+		// Simulate dragConstraints flipping to false on the final onDrag before pointer release (no extra updateAxis)
+		props.dragConstraints = false;
+		await (
+			controls as unknown as { startAnimation: (velocity: { x: number; y: number }) => Promise<void> }
+		).startAnimation({
+			x: 100,
+			y: 50,
+		});
+
+		expect(startAxisSpy).toHaveBeenCalledTimes(2);
+		for (const [, transition] of startAxisSpy.mock.calls) {
+			expect(transition).not.toHaveProperty('min');
+			expect(transition).not.toHaveProperty('max');
+		}
+	});
 });

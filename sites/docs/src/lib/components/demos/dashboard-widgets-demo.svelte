@@ -203,6 +203,7 @@ function startTether(widget: Widget) {
 	breakSnapId = null;
 	pullDir = null;
 	tension = 0;
+	announcement = '';
 	originRect = card
 		? {
 				left: card.offsetLeft,
@@ -280,8 +281,9 @@ function cycleSize(event: MouseEvent, rowId: RowId, widgetId: string) {
 	rows[rowId] = rows[rowId].map((w) => {
 		if (w.id !== widgetId) return w;
 		const nextSize = SIZE_ORDER[(SIZE_ORDER.indexOf(w.size) + 1) % SIZE_ORDER.length];
+		w.size = nextSize;
 		announcement = `${w.title} resized to ${nextSize}`;
-		return { ...w, size: nextSize };
+		return w;
 	});
 }
 
