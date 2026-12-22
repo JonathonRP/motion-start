@@ -62,4 +62,63 @@ describe('VisualElementDragControls dynamic dragConstraints release', () => {
 		expect(x.get()).toBe(120);
 		expect(y.get()).toBe(60);
 	});
+
+	test('also releases active constraints when dragConstraints is cleared to undefined mid-drag', () => {
+		const props: Record<string, unknown> = {
+			drag: true,
+			dragConstraints: { top: 0, right: 0, bottom: 0, left: 0 },
+			dragElastic: 0.25,
+		};
+
+		const { visualElement, x, y } = createMockVisualElement(props);
+		const controls = new VisualElementDragControls(visualElement);
+
+		(controls as unknown as { resolveConstraints: () => void }).resolveConstraints();
+
+		const updateAxis = (
+			controls as unknown as {
+				updateAxis: (axis: 'x' | 'y', point: { x: number; y: number }, offset: { x: number; y: number }) => void;
+			}
+		).updateAxis.bind(controls);
+
+		updateAxis('x', { x: -80, y: -40 }, { x: -80, y: -40 });
+		updateAxis('y', { x: -80, y: -40 }, { x: -80, y: -40 });
+		expect(x.get()).toBeCloseTo(-20, 4);
+		expect(y.get()).toBeCloseTo(-10, 4);
+
+		props.dragConstraints = undefined;
+		updateAxis('x', { x: -95, y: -55 }, { x: -95, y: -55 });
+		updateAxis('y', { x: -95, y: -55 }, { x: -95, y: -55 });
+		expect(x.get()).toBe(-95);
+		expect(y.get()).toBe(-55);
+	});
+
+	test('keeps applying elastic constraints across moves while dragConstraints remains active', () => {
+		const props: Record<string, unknown> = {
+			drag: true,
+			dragConstraints: { top: 0, right: 0, bottom: 0, left: 0 },
+			dragElastic: 0.2,
+		};
+
+		const { visualElement, x, y } = createMockVisualElement(props);
+		const controls = new VisualElementDragControls(visualElement);
+
+		(controls as unknown as { resolveConstraints: () => void }).resolveConstraints();
+
+		const updateAxis = (
+			controls as unknown as {
+				updateAxis: (axis: 'x' | 'y', point: { x: number; y: number }, offset: { x: number; y: number }) => void;
+			}
+		).updateAxis.bind(controls);
+
+		updateAxis('x', { x: 50, y: 25 }, { x: 50, y: 25 });
+		updateAxis('y', { x: 50, y: 25 }, { x: 50, y: 25 });
+		expect(x.get()).toBeCloseTo(10, 4);
+		expect(y.get()).toBeCloseTo(5, 4);
+
+		updateAxis('x', { x: 150, y: 75 }, { x: 150, y: 75 });
+		updateAxis('y', { x: 150, y: 75 }, { x: 150, y: 75 });
+		expect(x.get()).toBeCloseTo(30, 4);
+		expect(y.get()).toBeCloseTo(15, 4);
+	});
 });

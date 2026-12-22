@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Button } from '@svecodocs/kit';
-import { type PanInfo, Reorder } from 'motion-start';
-import { tick } from 'svelte';
+import { AnimatePresence, motion, type PanInfo, Reorder } from 'motion-start';
+import { onDestroy, tick } from 'svelte';
 
 /*
  * Variable-size dashboard widgets built directly on `Reorder.Board` +
@@ -28,10 +28,10 @@ type Widget = {
 	kind: 'sparkline' | 'bars' | 'queue' | 'stat';
 };
 
-const ROW_META: Record<RowId, { label: string; minHeight: string; accent: string }> = {
-	primary: { label: 'Primary', minHeight: 'min-h-[144px]', accent: '#7f8cf5' },
-	operations: { label: 'Operations', minHeight: 'min-h-[118px]', accent: 'oklch(70% 0.19 328)' },
-	edge: { label: 'Edge', minHeight: 'min-h-[96px]', accent: '#cdd97f' },
+const ROW_META: Record<RowId, { label: string; minHeight: string }> = {
+	primary: { label: 'Primary', minHeight: 'min-h-[144px]' },
+	operations: { label: 'Operations', minHeight: 'min-h-[118px]' },
+	edge: { label: 'Edge', minHeight: 'min-h-[96px]' },
 };
 
 const SIZE_ORDER: WidgetSize[] = ['1x', '1.5x', '2x'];
@@ -145,7 +145,23 @@ const LOAD_BARS = [
 
 const BORDER_CONSTRAINTS = { top: 0, right: 0, bottom: 0, left: 0 };
 const BORDER_ELASTIC = 0.18;
+const BREAK_DISTANCE = 56;
 const SPRING_TRANSITION = { type: 'spring' as const, visualDuration: 0.32, bounce: 0.2 };
+const SQUISH_TRANSITION = {
+	duration: 0.36,
+	times: [0, 0.24, 0.62, 1],
+	ease: ['easeOut', 'easeInOut', 'easeOut'] as const,
+};
+
+type PullDirection = 'left' | 'right' | 'top' | 'bottom';
+
+// Anchor on the opposite edge so scaling stretches the leading (direction) edge ahead of the trailing edge.
+const TRAILING_ORIGIN: Record<PullDirection, string> = {
+	right: '0% 50%',
+	left: '100% 50%',
+	bottom: '50% 0%',
+	top: '50% 100%',
+};
 
 function cloneInitialRows(): Record<RowId, Widget[]> {
 	return {
@@ -158,60 +174,105 @@ function cloneInitialRows(): Record<RowId, Widget[]> {
 let rows = $state<Record<RowId, Widget[]>>(cloneInitialRows());
 let draggingId = $state<string | null>(null);
 let brokenFreeId = $state<string | null>(null);
+let breakSnapId = $state<string | null>(null);
+let pullDir = $state<PullDirection | null>(null);
 let tension = $state(0);
-let pushEdge = $state<'left' | 'right' | 'top' | 'bottom' | null>(null);
+let originRect = $state<{
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+	accent: string;
+} | null>(null);
 let announcement = $state('');
+let breakSnapTimer: ReturnType<typeof setTimeout> | null = null;
 
-let thresholdX = 56;
-let thresholdY = 48;
+onDestroy(() => {
+	if (breakSnapTimer) clearTimeout(breakSnapTimer);
+});
 
 const phase = $derived<'idle' | 'tethered' | 'free'>(
 	!draggingId ? 'idle' : brokenFreeId === draggingId ? 'free' : 'tethered'
 );
 
-function handleDragStart(event: Event, widget: Widget) {
-	const target = (event.currentTarget ?? event.target) as HTMLElement | null;
-	const rect = target?.closest('[data-dashboard-card]')?.getBoundingClientRect();
-	thresholdX = rect ? Math.min(Math.max(rect.width * 0.34, 44), 76) : 56;
-	thresholdY = rect ? Math.min(Math.max(rect.height * 0.34, 40), 68) : 48;
-
+function startTether(widget: Widget) {
+	const card = document.getElementById(`dashboard-widget-${widget.id}`);
+	if (breakSnapTimer) clearTimeout(breakSnapTimer);
 	draggingId = widget.id;
 	brokenFreeId = null;
+	breakSnapId = null;
+	pullDir = null;
 	tension = 0;
-	pushEdge = null;
+	originRect = card
+		? {
+				left: card.offsetLeft,
+				top: card.offsetTop,
+				width: card.offsetWidth,
+				height: card.offsetHeight,
+				accent: widget.accent,
+			}
+		: null;
 }
 
 function handleDrag(_event: Event, info: PanInfo, widget: Widget) {
-	if (draggingId !== widget.id || brokenFreeId === widget.id) return;
+	if (draggingId !== widget.id) startTether(widget);
+	if (brokenFreeId === widget.id) return;
 
-	const ratioX = Math.abs(info.offset.x) / thresholdX;
-	const ratioY = Math.abs(info.offset.y) / thresholdY;
-	const boxTension = Math.max(ratioX, ratioY);
-	tension = Math.min(1, boxTension);
+	const absX = Math.abs(info.offset.x);
+	const absY = Math.abs(info.offset.y);
+	const ratio = Math.max(absX, absY) / BREAK_DISTANCE;
+	tension = Math.min(1, ratio);
 
-	if (ratioX >= ratioY && Math.abs(info.offset.x) > 4) {
-		pushEdge = info.offset.x > 0 ? 'right' : 'left';
-	} else if (Math.abs(info.offset.y) > 4) {
-		pushEdge = info.offset.y > 0 ? 'bottom' : 'top';
-	} else {
-		pushEdge = null;
+	if (absX >= absY && absX > 3) {
+		pullDir = info.offset.x > 0 ? 'right' : 'left';
+	} else if (absY > 3) {
+		pullDir = info.offset.y > 0 ? 'bottom' : 'top';
 	}
 
-	if (boxTension >= 1) {
+	if (ratio >= 1) {
 		brokenFreeId = widget.id;
-		tension = 1;
-		pushEdge = null;
+		breakSnapId = widget.id;
+		originRect = null;
+		if (breakSnapTimer) clearTimeout(breakSnapTimer);
+		breakSnapTimer = setTimeout(() => {
+			if (breakSnapId === widget.id) breakSnapId = null;
+		}, 380);
 		announcement = `${widget.title} broke free from its border`;
 	}
 }
 
-function handleDragEnd(widget: Widget) {
-	if (draggingId === widget.id) {
-		draggingId = null;
-		brokenFreeId = null;
-		tension = 0;
-		pushEdge = null;
+function clearDrag(widget?: Widget) {
+	if (widget && draggingId !== widget.id) return;
+	if (breakSnapTimer) clearTimeout(breakSnapTimer);
+	draggingId = null;
+	brokenFreeId = null;
+	breakSnapId = null;
+	pullDir = null;
+	tension = 0;
+	originRect = null;
+}
+
+function getSquishAnimate(isActive: boolean, isFree: boolean, isSnapping: boolean) {
+	const horizontal = !pullDir || pullDir === 'left' || pullDir === 'right';
+	if (isSnapping) {
+		return {
+			scaleX: horizontal ? [1.05, 1.15, 0.94, 1.03] : [0.96, 0.87, 1.07, 1.03],
+			scaleY: horizontal ? [0.96, 0.87, 1.07, 1.03] : [1.05, 1.15, 0.94, 1.03],
+		};
 	}
+	if (isActive && !isFree) {
+		return {
+			scaleX: pullDir ? (horizontal ? 1 + tension * 0.055 : 1 - tension * 0.035) : 1,
+			scaleY: pullDir ? (horizontal ? 1 - tension * 0.035 : 1 + tension * 0.055) : 1,
+		};
+	}
+	return isFree ? { scaleX: 1.03, scaleY: 1.03 } : { scaleX: 1, scaleY: 1 };
+}
+
+function getSquishTransition(isActive: boolean, isFree: boolean, isSnapping: boolean) {
+	if (isSnapping) return SQUISH_TRANSITION;
+	if (isActive && !isFree) return { duration: 0.06, ease: 'linear' as const };
+	return SPRING_TRANSITION;
 }
 
 function cycleSize(event: MouseEvent, rowId: RowId, widgetId: string) {
@@ -226,10 +287,7 @@ function cycleSize(event: MouseEvent, rowId: RowId, widgetId: string) {
 
 function resetLayout() {
 	rows = cloneInitialRows();
-	draggingId = null;
-	brokenFreeId = null;
-	tension = 0;
-	pushEdge = null;
+	clearDrag();
 	announcement = 'Dashboard widgets reset to default layout';
 }
 
@@ -297,35 +355,48 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 
 	<div class="w-full overflow-x-auto">
 		<Reorder.Board canMove={(card: Widget) => brokenFreeId === card.id}>
-			<div class="flex min-w-[460px] flex-col gap-3">
-			{#each ROWS as rowId (rowId)}
-				{@const meta = ROW_META[rowId]}
-				{@const rowHasActive = Boolean(draggingId && rows[rowId].some((w) => w.id === draggingId))}
-				<div
-					data-dashboard-row={rowId}
-					class="rounded-xl border p-2.5 transition-colors duration-150"
-					style="border-color: {rowHasActive ? meta.accent : 'var(--border)'}; background-color: var(--background-alt)"
-				>
-					<div class="mb-2 flex items-center justify-between font-mono text-[0.65rem] tracking-widest uppercase">
-						<span style="color: {meta.accent}">{meta.label}</span>
-						<span class="text-foreground-alt tabular-nums">{rows[rowId].length}</span>
-					</div>
+			<div class="relative flex min-w-[460px] flex-col gap-2.5">
+				<AnimatePresence>
+					{#if phase === 'tethered' && originRect}
+						<motion.div
+							aria-hidden="true"
+							data-widget-origin-outline
+							class="pointer-events-none absolute z-0 rounded-lg border-2 border-dashed"
+							style={{
+								left: `${originRect.left}px`,
+								top: `${originRect.top}px`,
+								width: `${originRect.width}px`,
+								height: `${originRect.height}px`,
+								borderColor: `color-mix(in oklch, ${originRect.accent} ${Math.round(45 + tension * 55)}%, transparent)`,
+								backgroundColor: `color-mix(in oklch, ${originRect.accent} 6%, transparent)`,
+							}}
+							initial={{ opacity: 0, scale: 0.98 }}
+							animate={{ opacity: 1, scale: 1 }}
+							exit={{ opacity: 0, scale: 0.92 }}
+							transition={{ duration: 0.18, ease: 'easeOut' }}
+						/>
+					{/if}
+				</AnimatePresence>
 
+				{#each ROWS as rowId (rowId)}
+					{@const meta = ROW_META[rowId]}
 					<Reorder.Group
 						axis="x"
 						role="list"
 						aria-label={meta.label}
+						data-dashboard-row={rowId}
 						values={rows[rowId]}
 						onReorder={(next: Widget[]) => {
 							if (!draggingId || brokenFreeId) {
 								rows[rowId] = next;
 							}
 						}}
-						class={`flex items-stretch gap-2.5 ${meta.minHeight}`}
+						class={`flex items-stretch gap-2.5 rounded-lg ${meta.minHeight} ${rows[rowId].length === 0 ? 'border border-dashed border-border/60' : ''}`}
 					>
 						{#snippet children({ item: widget, id: index }: { item: Widget; id: number })}
 							{@const isActive = draggingId === widget.id}
 							{@const isFree = brokenFreeId === widget.id}
+							{@const isSnapping = breakSnapId === widget.id}
 							<Reorder.Item
 								id={`dashboard-widget-${widget.id}`}
 								value={widget}
@@ -338,39 +409,31 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 								data-widget-phase={isActive ? (isFree ? 'free' : 'tethered') : 'idle'}
 								dragConstraints={isFree ? false : BORDER_CONSTRAINTS}
 								dragElastic={BORDER_ELASTIC}
-								whileDrag={{
-									scale: isFree ? 1.03 : 1,
-									zIndex: 30,
-									cursor: 'grabbing',
-									boxShadow: isFree
-										? '0 18px 36px -12px rgba(0, 0, 0, 0.45)'
-										: '0 8px 18px -10px rgba(0, 0, 0, 0.25)',
-								}}
+								whileDrag={{ zIndex: 30, cursor: 'grabbing' }}
 								transition={SPRING_TRANSITION}
 								onkeydown={(event: KeyboardEvent) => handleKeydown(event, widget, rowId)}
-								onDragStart={(event: Event) => handleDragStart(event, widget)}
-								onDrag={(event: Event, info: PanInfo) => handleDrag(event, info, widget)}
-								onDragEnd={() => handleDragEnd(widget)}
-								class={`bg-background border-border relative flex cursor-grab flex-col justify-between overflow-hidden rounded-lg border p-3 select-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none ${SIZE_CLASSES[widget.size]}`}
-								style={{
-									borderColor: isActive ? widget.accent : undefined,
+								onDragStart={() => {
+									if (draggingId !== widget.id) startTether(widget);
 								}}
+								onDrag={(event: Event, info: PanInfo) => handleDrag(event, info, widget)}
+								onDragEnd={() => clearDrag(widget)}
+								class={`relative flex cursor-grab rounded-lg select-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none ${SIZE_CLASSES[widget.size]}`}
 							>
-								{#if isActive && !isFree && pushEdge}
-									<span
-										aria-hidden="true"
-										class="pointer-events-none absolute rounded-full transition-opacity duration-75"
-										style="{pushEdge === 'left'
-											? 'left: 0; top: 10%; bottom: 10%; width: 3px;'
-											: pushEdge === 'right'
-												? 'right: 0; top: 10%; bottom: 10%; width: 3px;'
-												: pushEdge === 'top'
-													? 'top: 0; left: 10%; right: 10%; height: 3px;'
-													: 'bottom: 0; left: 10%; right: 10%; height: 3px;'} background-color: {widget.accent}; opacity: {0.35 +
-											tension * 0.65}"
-									></span>
-								{/if}
-
+								<motion.div
+									initial={false}
+									animate={getSquishAnimate(isActive, isFree, isSnapping)}
+									transition={getSquishTransition(isActive, isFree, isSnapping)}
+									class="bg-background border-border relative flex h-full w-full flex-1 flex-col justify-between overflow-hidden rounded-lg border p-3 transition-shadow duration-200"
+									style={{
+										transformOrigin: isActive && pullDir ? TRAILING_ORIGIN[pullDir] : '50% 50%',
+										borderColor: isActive ? widget.accent : undefined,
+										boxShadow: isFree
+											? '0 18px 36px -12px rgba(0, 0, 0, 0.45)'
+											: isActive
+												? '0 8px 18px -10px rgba(0, 0, 0, 0.25)'
+												: undefined,
+									}}
+								>
 								<div class="flex items-start justify-between gap-2">
 									<div class="min-w-0">
 										<div class="flex items-center gap-1.5">
@@ -444,12 +507,12 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 										{widget.delta}
 									</span>
 								</div>
+								</motion.div>
 							</Reorder.Item>
 						{/snippet}
 					</Reorder.Group>
-				</div>
-			{/each}
-		</div>
-	</Reorder.Board>
+				{/each}
+			</div>
+		</Reorder.Board>
 	</div>
 </div>
