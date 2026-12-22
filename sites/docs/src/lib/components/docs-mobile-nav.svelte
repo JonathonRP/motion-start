@@ -202,6 +202,7 @@ function handleDragEnd(_event: Event, info: PanInfo) {
 	{#if open}
 		<motion.button
 			type="button"
+			tabindex={-1}
 			aria-label="Close navigation menu"
 			initial={{ opacity: 0 }}
 			animate={{ opacity: 1 }}
