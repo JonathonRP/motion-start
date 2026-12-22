@@ -301,10 +301,14 @@ export class VisualElementDragControls {
 	}
 
 	private updateAxis(axis: DragDirection, _point: Point, offset?: Point) {
-		const { drag } = this.getProps();
+		const { drag, dragConstraints } = this.getProps();
 
 		// If we're not dragging this axis, do an early return.
 		if (!offset || !shouldDrag(axis, drag, this.currentDirection)) return;
+
+		if (dragConstraints === false && this.constraints !== false) {
+			this.constraints = false;
+		}
 
 		const axisValue = this.getAxisMotionValue(axis);
 		let next = this.originPoint[axis] + offset[axis];
@@ -396,9 +400,10 @@ export class VisualElementDragControls {
 	}
 
 	private startAnimation(velocity: Point) {
-		const { drag, dragMomentum, dragElastic, dragTransition, dragSnapToOrigin, onDragTransitionEnd } = this.getProps();
+		const { drag, dragConstraints, dragMomentum, dragElastic, dragTransition, dragSnapToOrigin, onDragTransitionEnd } =
+			this.getProps();
 
-		const constraints: Partial<ResolvedConstraints> = this.constraints || {};
+		const constraints: Partial<ResolvedConstraints> = (dragConstraints !== false && this.constraints) || {};
 
 		const momentumAnimations = eachAxis((axis) => {
 			if (!shouldDrag(axis, drag, this.currentDirection)) {

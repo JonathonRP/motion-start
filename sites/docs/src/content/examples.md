@@ -15,6 +15,7 @@ section: Getting Started
 	import PresenceDemo from "$lib/components/demos/presence-demo.svelte";
 	import ReorderDemo from "$lib/components/demos/reorder-demo.svelte";
 	import KanbanDemo from "$lib/components/demos/kanban-demo.svelte";
+	import DashboardWidgetsDemo from "$lib/components/demos/dashboard-widgets-demo.svelte";
 	import MotionValueDemo from "$lib/components/demos/motion-value-demo.svelte";
 </script>
 
@@ -173,6 +174,41 @@ Drag a card anywhere on the board, or focus one and use the arrow keys.
 Each column owns its own array of cards. When a dragged card crosses into another `Reorder.Group`,
 `Reorder.Board` updates both groups, animates siblings into place, and transfers the live drag
 gesture to the target list.
+
+Read more in [Reorder](/docs/components/reorder).
+
+## Dashboard widgets
+
+Combine `Reorder.Board`, horizontal `Reorder.Group` rows (`axis="x"`), and `Reorder.Item` with
+elastic `dragConstraints` for variable-size dashboard cards. Each card starts tethered to its own
+border (`dragConstraints={{ top: 0, right: 0, bottom: 0, left: 0 }}`, `dragElastic={0.18}`); once
+your pull overcomes the card's border threshold, `dragConstraints` releases to `false` so the card
+breaks free to reorder horizontally within its row or cross into any other row. Click any card's
+size badge to resize it live, or use arrow keys when focused.
+
+<DemoContainer class="py-8">
+	<DashboardWidgetsDemo />
+</DemoContainer>
+
+```svelte
+<Reorder.Board canMove={(card) => brokenFreeId === card.id}>
+	{#each rows as row (row.id)}
+		<Reorder.Group axis="x" values={row.items} onReorder={(next) => (row.items = next)}>
+			{#snippet children({ item: widget })}
+				<Reorder.Item
+					value={widget}
+					dragConstraints={brokenFreeId === widget.id ? false : { top: 0, right: 0, bottom: 0, left: 0 }}
+					dragElastic={0.18}
+					onDrag={(_event, info) => maybeBreakFree(widget, info)}
+					class={SIZE_CLASSES[widget.size]}
+				>
+					<!-- widget content -->
+				</Reorder.Item>
+			{/snippet}
+		</Reorder.Group>
+	{/each}
+</Reorder.Board>
+```
 
 Read more in [Reorder](/docs/components/reorder).
 
