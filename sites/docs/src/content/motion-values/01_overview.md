@@ -31,8 +31,8 @@ lets you read velocity, chain values together, and drive animations without trig
 
 | Method / Property   | Description                                                                        |
 | ------------------- | ---------------------------------------------------------------------------------- |
-| `get()`             | The current value (non-reactive).                                                  |
-| `current`           | Reactive Svelte 5 getter — reading inside `$derived`, `$effect`, or markup tracks updates without triggering animations to stop on unmount. |
+| `get()`             | The current value (delegates to `.current`, so reading it inside markup, `$derived`, or `$effect` also tracks updates; wrap in `untrack()` for a non-reactive read). |
+| `current`           | Preferred explicit reactive Svelte 5 getter — reading inside `$derived`, `$effect`, or markup tracks updates without interrupting active animations. |
 | `set(v)`            | Set the value, without animating.                                                  |
 | `jump(v)`           | Set the value and reset velocity.                                                  |
 | `getVelocity()`     | Velocity per second.                                                               |
@@ -40,8 +40,8 @@ lets you read velocity, chain values together, and drive animations without trig
 | `isAnimating()`     | Whether an animation is currently driving the value.                               |
 | `stop()`            | Stop the active animation.                                                         |
 
-Because updates bypass Svelte's reactivity, changing a motion value re-renders nothing — it writes
-straight to the DOM on the next frame.
+When nothing reactively tracks `.current` or `get()`, changing a motion value re-renders nothing —
+it writes straight to the DOM on the next frame.
 
 ## Available hooks & primitives
 

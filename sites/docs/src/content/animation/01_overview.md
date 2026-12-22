@@ -18,6 +18,11 @@ Any value in `animate` is animated whenever it changes — including transforms,
 SVG attributes, CSS variables, and modern CSS colors (`oklch()`, `oklab()`, `lch()`, `lab()`,
 `color-mix()`, `light-dark()`) via WAAPI when supported by the browser.
 
+> **WAAPI note:** Modern CSS color interpolation requires WAAPI, which is disabled by options that
+> require per-frame JS callbacks (such as `onUpdate`). When falling back to JavaScript animation,
+> the JS color mixer cannot mix formats like `#fff` with `oklch(...)` (causing the color to jump) —
+> remove `onUpdate` to stay on WAAPI, or use JS-supported formats (`hex`, `rgb()`, `hsl()`).
+
 ```svelte
 <motion.div animate={{ x: 100, backgroundColor: "oklch(0.7 0.2 260)" }} />
 ```

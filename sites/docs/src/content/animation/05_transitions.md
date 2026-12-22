@@ -37,7 +37,9 @@ spring; colours, opacity and non-physical values default to a tween.
 
 `spring(visualDuration, bounce)` returns a spring generator whose `.toString()` formats a CSS
 duration and `linear(...)` easing string for CSS transitions or animations, and `getSpringOptions`
-resolves time-based options into physical `stiffness`, `damping`, and `mass`:
+resolves time-based options into physical `stiffness`, `damping`, and `mass`. Note that unlike
+the `transition` prop's `duration` (in seconds), `getSpringOptions` expects `duration` in
+**milliseconds** while `visualDuration` remains in **seconds**:
 
 ```ts
 import { getSpringOptions, spring } from "motion-start";
@@ -46,6 +48,8 @@ const cssSpring = spring(0.4, 0.3).toString();
 // e.g. "650ms linear(0, 0.2512, ...)"
 
 const physics = getSpringOptions({ visualDuration: 0.4, bounce: 0.25 });
+// or with millisecond duration:
+const timedPhysics = getSpringOptions({ duration: 400, bounce: 0.25 });
 // { stiffness, damping, mass, ... }
 ```
 
@@ -57,7 +61,9 @@ const physics = getSpringOptions({ visualDuration: 0.4, bounce: 0.25 });
 
 `ease` accepts a named easing (`"linear"`, `"easeIn"`, `"easeOut"`, `"easeInOut"`, `"circIn"`,
 `"backOut"`, `"anticipate"`, …), a cubic bezier array such as `[0.17, 0.67, 0.83, 0.67]`, or any
-`(t: number) => number` function — including functions from `svelte/easing`.
+`(t: number) => number` function — including functions from `svelte/easing` (for browser-only
+colors like `oklch()` animated via WAAPI, function easings require browser support for CSS
+`linear()`).
 
 ```svelte
 <script>
