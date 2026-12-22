@@ -125,11 +125,12 @@ html {
 	scrollbar-gutter: stable;
 }
 
-/* The design has no top chrome bar at all — no search, no social links, no
- * theme toggle. The sidebar card and the content both start at the top of the
- * page. The kit hardcodes <Header /> inside DocsLayout and takes no prop to
- * omit it, so remove it here. */
-header {
+/* The design has no top chrome bar on desktop — no search, no social links, no
+ * theme toggle. The kit hardcodes <Header /> and its mobile Sheet inside
+ * DocsLayout with no prop to disable them, so disable both here and replace
+ * mobile navigation (< 768px) with our custom Motion Start DocsMobileNav. */
+main:has(> #content) > header,
+[data-sidebar="sidebar"][data-mobile="true"] {
 	display: none;
 }
 
@@ -178,6 +179,13 @@ main:has(> #content) > footer {
 #content aside.sticky + div {
 	flex: 1 1 auto;
 	min-width: 0;
+}
+
+@media (max-width: 767px) {
+	/* Reserve space for the fixed DocsMobileNav bar below the md sidebar breakpoint. */
+	#content {
+		padding-top: calc(3.5rem + var(--ms-space-md));
+	}
 }
 
 @media (max-width: 1279px) {

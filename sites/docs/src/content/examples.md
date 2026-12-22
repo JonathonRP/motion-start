@@ -13,7 +13,6 @@ section: Getting Started
 	import LayoutDemo from "$lib/components/demos/layout-demo.svelte";
 	import SharedLayoutDemo from "$lib/components/demos/shared-layout-demo.svelte";
 	import PresenceDemo from "$lib/components/demos/presence-demo.svelte";
-	import MobileNavDemo from "$lib/components/demos/mobile-nav-demo.svelte";
 	import ReorderDemo from "$lib/components/demos/reorder-demo.svelte";
 	import KanbanDemo from "$lib/components/demos/kanban-demo.svelte";
 	import MotionValueDemo from "$lib/components/demos/motion-value-demo.svelte";
@@ -123,43 +122,6 @@ Read more in [Layout animations](/docs/animation/layout).
 ```
 
 Read more in [AnimatePresence](/docs/components/animate-presence).
-
-## Mobile nav menu
-
-Combine `AnimatePresence`, staggered `variants`, a shared `layoutId` active pill, and horizontal
-`drag="x"` swipe-to-close to build a responsive mobile navigation drawer.
-
-<DemoContainer class="py-8">
-	<MobileNavDemo />
-</DemoContainer>
-
-```svelte
-<AnimatePresence>
-	{#if open}
-		<motion.button
-			initial={{ opacity: 0 }}
-			animate={{ opacity: 1 }}
-			exit={{ opacity: 0 }}
-			onclick={() => (open = false)}
-		/>
-		<motion.nav
-			drag="x"
-			dragConstraints={{ left: -240, right: 0 }}
-			dragSnapToOrigin
-			onDragEnd={(_e, info) => {
-				if (info.offset.x < -64 || info.velocity.x < -300) open = false;
-			}}
-			initial={{ x: "-100%" }}
-			animate={{ x: 0 }}
-			exit={{ x: "-100%" }}
-		>
-			<!-- staggered nav items -->
-		</motion.nav>
-	{/if}
-</AnimatePresence>
-```
-
-Read more in [AnimatePresence](/docs/components/animate-presence) and [Gestures](/docs/animation/gestures).
 
 ## Reorder
 
