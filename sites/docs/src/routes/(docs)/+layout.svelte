@@ -1,5 +1,6 @@
 <script lang="ts">
 	import MsLogo from "$lib/components/ms-logo.svelte";
+	import DocsMobileNav from "$lib/components/docs-mobile-nav.svelte";
 	import DocsSidebarRail from "$lib/components/docs-sidebar-rail.svelte";
 	import DocsFooter from "$lib/components/docs-footer.svelte";
 	import { DocsLayout } from "@svecodocs/kit";
@@ -48,6 +49,7 @@
 		</span>
 	{/snippet}
 
+	<DocsMobileNav {navigation} />
 	<DocsSidebarRail />
 	<DocsFooter />
 

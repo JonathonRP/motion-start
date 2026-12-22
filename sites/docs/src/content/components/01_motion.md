@@ -150,8 +150,13 @@ normalised to `0`–`1`.
 <m.div animate={{ opacity: 1 }} />
 ```
 
-<Callout type="note" title="Spreading props">
+<Callout type="note" title="Spreading props & wrapper types">
 
 Motion components forward unknown props to the underlying element, so `{...rest}` works as expected.
+Use `HTMLMotionProps<"button">` for HTML wrappers or `SVGMotionProps<SVGSVGElement>` (an `SVGElement`
+type rather than a tag name) for SVG wrappers.
+
+If you'd rather attach Motion directly to a plain HTML/SVG element or existing component without a
+`<motion.*>` wrapper, see [Attachments & `motionProps`](/docs/components/attachments).
 
 </Callout>

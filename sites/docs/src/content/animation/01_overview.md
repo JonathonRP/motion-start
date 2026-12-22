@@ -14,10 +14,17 @@ declarative: you set a target and the library animates from wherever the value c
 
 ## Animating props
 
-Any value in `animate` is animated whenever it changes.
+Any value in `animate` is animated whenever it changes — including transforms, numeric styles,
+SVG attributes, CSS variables, and modern CSS colors (`oklch()`, `oklab()`, `lch()`, `lab()`,
+`color-mix()`, `light-dark()`) via WAAPI when supported by the browser.
+
+> **WAAPI note:** Modern CSS color interpolation requires WAAPI, which is disabled by options that
+> require per-frame JS callbacks (such as `onUpdate`). When falling back to JavaScript animation,
+> the JS color mixer cannot mix formats like `#fff` with `oklch(...)` (causing the color to jump) —
+> remove `onUpdate` to stay on WAAPI, or use JS-supported formats (`hex`, `rgb()`, `hsl()`).
 
 ```svelte
-<motion.div animate={{ x: 100, backgroundColor: "#f0f" }} />
+<motion.div animate={{ x: 100, backgroundColor: "oklch(0.7 0.2 260)" }} />
 ```
 
 `initial` defines the mount state. Set `initial={false}` to skip the mount animation and start at
@@ -140,9 +147,11 @@ reactive code (a `$derived`, a template expression) so the read stays tracked.
 
 </Callout>
 
-<Callout type="note" title="Imperative animations">
+<Callout type="note" title="Imperative animations & attachments">
 
 For animations that aren't tied to a component's state, the DOM API is available from
-`motion-start/dom`: `animate()`, `scroll()`, `inView()` and `stagger()`.
+`motion-start/dom`: `animate()`, `scroll()`, `inView()` and `stagger()`. To animate plain HTML or
+SVG elements without `<motion.*>` wrappers, see
+[Attachments & `motionProps`](/docs/components/attachments).
 
 </Callout>
