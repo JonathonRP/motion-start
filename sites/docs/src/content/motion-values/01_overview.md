@@ -32,7 +32,7 @@ lets you read velocity, chain values together, and drive animations without trig
 | Method / Property   | Description                                                                        |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | `get()`             | The current value (delegates to `.current`, so reading it inside markup, `$derived`, or `$effect` also tracks updates; wrap in `untrack()` for a non-reactive read). |
-| `current`           | Preferred explicit reactive Svelte 5 getter — reading inside `$derived`, `$effect`, or markup tracks updates without interrupting active animations. |
+| `current`           | Preferred explicit reactive Svelte 5 getter — reading inside `$derived`, `$effect`, or markup tracks updates. For a WAAPI-driven value (an accelerated property such as `opacity` animated on an HTML or SVG element), the value updates only when the animation finishes, so reads show the pre-animation value until then. |
 | `set(v)`            | Set the value, without animating.                                                  |
 | `jump(v)`           | Set the value and reset velocity.                                                  |
 | `getVelocity()`     | Velocity per second.                                                               |
