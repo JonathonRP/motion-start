@@ -7,11 +7,13 @@
     "@motion-start/playground": "0.0.0"
   },
   "changesets": [
+    "align-spring-exports",
     "animation-refactor-cluster",
     "brave-melons-repeat",
     "bright-cats-render",
     "bright-lions-upgrade",
     "calm-motions-react",
+    "dynamic-drag-constraints-release",
     "eighty-pans-sleep",
     "fix-layout-only-outro-retention",
     "fix-layout-snapshot-and-outro-retention",

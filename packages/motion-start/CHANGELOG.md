@@ -1,5 +1,15 @@
 # motion-start
 
+## 0.2.0-next.12
+
+### Minor Changes
+
+- d044e42: Align spring public exports with Motion v12: export `getSpringOptions` (plus `SpringFactory` and `SpringGenerator` types) from `motion-start` and `motion-start/dom`, and remove the internal `findSpring` helper from the root export surface.
+
+### Patch Changes
+
+- 7a49a42: Allow clearing `dragConstraints` to `false` (or `undefined`) mid-drag in `VisualElementDragControls` so border-tethered elastic drags can break free into unconstrained dragging within a single gesture.
+
 ## 0.2.0-next.11
 
 ### Minor Changes
