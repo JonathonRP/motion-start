@@ -126,7 +126,7 @@ export class VisualElementDragControls {
 			this.hasResolvedConstraintsInSession = false;
 			this.resolvedRefConstraints = new WeakMap();
 
-			this.getLayout();
+			this.resolveConstraints();
 
 			/**
 			 * Record gesture origin
@@ -152,8 +152,6 @@ export class VisualElementDragControls {
 
 				this.originPoint[axis] = current;
 			});
-
-			this.resolveConstraints();
 
 			if (this.visualElement.projection) {
 				this.visualElement.projection.isAnimationBlocked = true;
@@ -585,6 +583,7 @@ export class VisualElementDragControls {
 	 * relative to where it was before the resize.
 	 */
 	scalePositionWithinConstraints() {
+		this.resolvedRefConstraints = new WeakMap();
 		if (!this.visualElement.current) return;
 
 		const { drag, dragConstraints } = this.getProps();
