@@ -419,9 +419,6 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 								whileDrag={{ zIndex: 30, cursor: 'grabbing' }}
 								transition={SPRING_TRANSITION}
 								onkeydown={(event: KeyboardEvent) => handleKeydown(event, widget, rowId)}
-								onDragStart={() => {
-									if (draggingId !== widget.id) startTether(widget);
-								}}
 								onDragEnd={() => clearDrag(widget)}
 								class={`relative flex cursor-grab rounded-lg select-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none ${SIZE_CLASSES[widget.size]}`}
 							>
