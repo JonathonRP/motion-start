@@ -5,12 +5,11 @@ import { onDestroy, tick } from 'svelte';
 
 /*
  * Variable-size dashboard widgets built directly on `Reorder.Board` +
- * horizontal `Reorder.Group axis="x"` rows + `Reorder.Item` elastic
- * `dragConstraints`. Each card starts tethered to its current border
- * (`dragConstraints={{ top: 0, right: 0, bottom: 0, left: 0 }}`,
- * `dragElastic={0.18}`); once the pull overcomes the card's border threshold,
- * `dragConstraints` releases to `false` so the card drags freely and reorders
- * across both rows and positions.
+ * horizontal `Reorder.Group axis="x"` rows + `Reorder.Item` with a functional
+ * `dragConstraints` resolver. Each card starts tethered to its current border
+ * (`{ top: 0, right: 0, bottom: 0, left: 0 }` with `dragElastic={0.18}`); once
+ * `offset` overcomes the break-free threshold, the resolver returns `false` on
+ * that same frame so the card drags freely and reorders across rows and positions.
  */
 
 const ROWS = ['primary', 'operations', 'edge'] as const;
@@ -215,9 +214,24 @@ function startTether(widget: Widget) {
 		: null;
 }
 
-function resolveWidgetConstraints(widgetId: string, { offset, constraints }: DragConstraintsInfo) {
-	if (brokenFreeId === widgetId || constraints === false) return false;
-	return Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= BREAK_DISTANCE ? false : BORDER_CONSTRAINTS;
+function breakFree(widget: Widget) {
+	brokenFreeId = widget.id;
+	breakSnapId = widget.id;
+	originRect = null;
+	if (breakSnapTimer) clearTimeout(breakSnapTimer);
+	breakSnapTimer = setTimeout(() => {
+		if (breakSnapId === widget.id) breakSnapId = null;
+	}, 380);
+	announcement = `${widget.title} broke free from its border`;
+}
+
+function resolveWidgetConstraints(widget: Widget, { offset, constraints }: DragConstraintsInfo) {
+	if (brokenFreeId === widget.id || constraints === false) return false;
+	if (Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= BREAK_DISTANCE) {
+		breakFree(widget);
+		return false;
+	}
+	return BORDER_CONSTRAINTS;
 }
 
 function handleDrag(_event: Event, info: PanInfo, widget: Widget) {
@@ -226,24 +240,12 @@ function handleDrag(_event: Event, info: PanInfo, widget: Widget) {
 
 	const absX = Math.abs(info.offset.x);
 	const absY = Math.abs(info.offset.y);
-	const ratio = Math.max(absX, absY) / BREAK_DISTANCE;
-	tension = Math.min(1, ratio);
+	tension = Math.min(1, Math.max(absX, absY) / BREAK_DISTANCE);
 
 	if (absX >= absY && absX > 3) {
 		pullDir = info.offset.x > 0 ? 'right' : 'left';
 	} else if (absY > 3) {
 		pullDir = info.offset.y > 0 ? 'bottom' : 'top';
-	}
-
-	if (ratio >= 1) {
-		brokenFreeId = widget.id;
-		breakSnapId = widget.id;
-		originRect = null;
-		if (breakSnapTimer) clearTimeout(breakSnapTimer);
-		breakSnapTimer = setTimeout(() => {
-			if (breakSnapId === widget.id) breakSnapId = null;
-		}, 380);
-		announcement = `${widget.title} broke free from its border`;
 	}
 }
 
@@ -414,7 +416,7 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 								aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
 								data-dashboard-card={widget.id}
 								data-widget-phase={isActive ? (isFree ? 'free' : 'tethered') : 'idle'}
-								dragConstraints={(info: DragConstraintsInfo) => resolveWidgetConstraints(widget.id, info)}
+								dragConstraints={(info: DragConstraintsInfo) => resolveWidgetConstraints(widget, info)}
 								dragElastic={BORDER_ELASTIC}
 								whileDrag={{ zIndex: 30, cursor: 'grabbing' }}
 								transition={SPRING_TRANSITION}
