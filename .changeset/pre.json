@@ -20,6 +20,7 @@
     "flatten-motion-component",
     "follow-value-spring-primitives",
     "frameloop-setup-and-order",
+    "functional-drag-constraints",
     "fuzzy-dragons-smile",
     "gentle-jars-shave",
     "granular-dirty-slot-renderer",
