@@ -170,19 +170,23 @@ function cloneInitialRows(): Record<RowId, Widget[]> {
 	};
 }
 
+type DragState = {
+	id: string;
+	brokenFree: boolean;
+	snapping: boolean;
+	pullDir: PullDirection | null;
+	tension: number;
+	originRect: {
+		left: number;
+		top: number;
+		width: number;
+		height: number;
+		accent: string;
+	} | null;
+};
+
 let rows = $state<Record<RowId, Widget[]>>(cloneInitialRows());
-let draggingId = $state<string | null>(null);
-let brokenFreeId = $state<string | null>(null);
-let breakSnapId = $state<string | null>(null);
-let pullDir = $state<PullDirection | null>(null);
-let tension = $state(0);
-let originRect = $state<{
-	left: number;
-	top: number;
-	width: number;
-	height: number;
-	accent: string;
-} | null>(null);
+let drag = $state<DragState | null>(null);
 let announcement = $state('');
 let breakSnapTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -191,53 +195,56 @@ onDestroy(() => {
 });
 
 const phase = $derived<'idle' | 'tethered' | 'free'>(
-	!draggingId ? 'idle' : brokenFreeId === draggingId ? 'free' : 'tethered'
+	!drag ? 'idle' : drag.brokenFree ? 'free' : 'tethered'
 );
 
 function startTether(widget: Widget) {
 	const card = document.getElementById(`dashboard-widget-${widget.id}`);
 	if (breakSnapTimer) clearTimeout(breakSnapTimer);
-	draggingId = widget.id;
-	brokenFreeId = null;
-	breakSnapId = null;
-	pullDir = null;
-	tension = 0;
 	announcement = '';
-	originRect = card
-		? {
-				left: card.offsetLeft,
-				top: card.offsetTop,
-				width: card.offsetWidth,
-				height: card.offsetHeight,
-				accent: widget.accent,
-			}
-		: null;
+	drag = {
+		id: widget.id,
+		brokenFree: false,
+		snapping: false,
+		pullDir: null,
+		tension: 0,
+		originRect: card
+			? {
+					left: card.offsetLeft,
+					top: card.offsetTop,
+					width: card.offsetWidth,
+					height: card.offsetHeight,
+					accent: widget.accent,
+				}
+			: null,
+	};
 }
 
 function breakFree(widget: Widget) {
-	brokenFreeId = widget.id;
-	breakSnapId = widget.id;
-	originRect = null;
+	if (!drag || drag.id !== widget.id) return;
+	drag.brokenFree = true;
+	drag.snapping = true;
+	drag.originRect = null;
 	if (breakSnapTimer) clearTimeout(breakSnapTimer);
 	breakSnapTimer = setTimeout(() => {
-		if (breakSnapId === widget.id) breakSnapId = null;
+		if (drag?.id === widget.id) drag.snapping = false;
 	}, 380);
 	announcement = `${widget.title} broke free from its border`;
 }
 
 function resolveWidgetConstraints(widget: Widget, { offset, constraints }: DragConstraintsInfo) {
-	if (draggingId !== widget.id) startTether(widget);
-	if (brokenFreeId === widget.id || constraints === false) return false;
+	if (drag?.id !== widget.id) startTether(widget);
+	if (!drag || drag.brokenFree || constraints === false) return false;
 
 	const absX = Math.abs(offset.x);
 	const absY = Math.abs(offset.y);
 	const distance = Math.max(absX, absY);
-	tension = Math.min(1, distance / BREAK_DISTANCE);
+	drag.tension = Math.min(1, distance / BREAK_DISTANCE);
 
 	if (absX >= absY && absX > 3) {
-		pullDir = offset.x > 0 ? 'right' : 'left';
+		drag.pullDir = offset.x > 0 ? 'right' : 'left';
 	} else if (absY > 3) {
-		pullDir = offset.y > 0 ? 'bottom' : 'top';
+		drag.pullDir = offset.y > 0 ? 'bottom' : 'top';
 	}
 
 	if (distance >= BREAK_DISTANCE) {
@@ -248,17 +255,14 @@ function resolveWidgetConstraints(widget: Widget, { offset, constraints }: DragC
 }
 
 function clearDrag(widget?: Widget) {
-	if (widget && draggingId !== widget.id) return;
+	if (widget && drag?.id !== widget.id) return;
 	if (breakSnapTimer) clearTimeout(breakSnapTimer);
-	draggingId = null;
-	brokenFreeId = null;
-	breakSnapId = null;
-	pullDir = null;
-	tension = 0;
-	originRect = null;
+	drag = null;
 }
 
 function getSquishAnimate(isActive: boolean, isFree: boolean, isSnapping: boolean) {
+	const pullDir = drag?.pullDir ?? null;
+	const tension = drag?.tension ?? 0;
 	const horizontal = !pullDir || pullDir === 'left' || pullDir === 'right';
 	if (isSnapping) {
 		return {
@@ -348,8 +352,8 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 						? 'oklch(70% 0.19 328)'
 						: '#7f8cf5'}"
 			></span>
-			{#if phase === 'tethered'}
-				<span>Elastic border constraint ({Math.round(tension * 100)}%) — pull past border to break free</span>
+			{#if phase === 'tethered' && drag}
+				<span>Elastic border constraint ({Math.round(drag.tension * 100)}%) — pull past border to break free</span>
 			{:else if phase === 'free'}
 				<span>Free drag — reorder within a row or drag across rows</span>
 			{:else}
@@ -361,21 +365,21 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 	</div>
 
 	<div class="w-full overflow-x-auto">
-		<Reorder.Board canMove={(card: Widget) => brokenFreeId === card.id}>
+		<Reorder.Board canMove={(card: Widget) => drag?.id === card.id && drag.brokenFree}>
 			<div class="relative flex min-w-[460px] flex-col gap-2.5">
 				<AnimatePresence>
-					{#if phase === 'tethered' && originRect}
+					{#if phase === 'tethered' && drag?.originRect}
 						<motion.div
 							aria-hidden="true"
 							data-widget-origin-outline
 							class="pointer-events-none absolute z-0 rounded-lg border-2 border-dashed"
 							style={{
-								left: `${originRect.left}px`,
-								top: `${originRect.top}px`,
-								width: `${originRect.width}px`,
-								height: `${originRect.height}px`,
-								borderColor: `color-mix(in oklch, ${originRect.accent} ${Math.round(45 + tension * 55)}%, transparent)`,
-								backgroundColor: `color-mix(in oklch, ${originRect.accent} 6%, transparent)`,
+								left: `${drag.originRect.left}px`,
+								top: `${drag.originRect.top}px`,
+								width: `${drag.originRect.width}px`,
+								height: `${drag.originRect.height}px`,
+								borderColor: `color-mix(in oklch, ${drag.originRect.accent} ${Math.round(45 + drag.tension * 55)}%, transparent)`,
+								backgroundColor: `color-mix(in oklch, ${drag.originRect.accent} 6%, transparent)`,
 							}}
 							initial={{ opacity: 0, scale: 0.98 }}
 							animate={{ opacity: 1, scale: 1 }}
@@ -394,16 +398,16 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 						data-dashboard-row={rowId}
 						values={rows[rowId]}
 						onReorder={(next: Widget[]) => {
-							if (!draggingId || brokenFreeId) {
+							if (!drag || drag.brokenFree) {
 								rows[rowId] = next;
 							}
 						}}
 						class={`flex items-stretch gap-2.5 rounded-lg ${meta.minHeight} ${rows[rowId].length === 0 ? 'border border-dashed border-border/60' : ''}`}
 					>
 						{#snippet children({ item: widget, id: index }: { item: Widget; id: number })}
-							{@const isActive = draggingId === widget.id}
-							{@const isFree = brokenFreeId === widget.id}
-							{@const isSnapping = breakSnapId === widget.id}
+							{@const isActive = drag?.id === widget.id}
+							{@const isFree = isActive && Boolean(drag?.brokenFree)}
+							{@const isSnapping = isActive && Boolean(drag?.snapping)}
 							<Reorder.Item
 								id={`dashboard-widget-${widget.id}`}
 								value={widget}
@@ -428,7 +432,7 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 									transition={getSquishTransition(isActive, isFree, isSnapping)}
 									class="bg-background border-border relative flex h-full w-full flex-1 flex-col justify-between overflow-hidden rounded-lg border p-3 transition-shadow duration-200"
 									style={{
-										transformOrigin: isActive && pullDir ? TRAILING_ORIGIN[pullDir] : '50% 50%',
+										transformOrigin: isActive && drag?.pullDir ? TRAILING_ORIGIN[drag.pullDir] : '50% 50%',
 										borderColor: isActive ? widget.accent : undefined,
 										boxShadow: isFree
 											? '0 18px 36px -12px rgba(0, 0, 0, 0.45)'
