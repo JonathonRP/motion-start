@@ -10,8 +10,9 @@ import { onDestroy, tick } from 'svelte';
  * (`{ top: 0, right: 0, bottom: 0, left: 0 }` with `dragElastic={0.18}`); once
  * `offset` overcomes the break-free threshold, the resolver returns `false` on
  * that same frame so the card drags freely and reorders across rows and
- * positions. Pulling back inside the re-tether threshold before reordering
- * snaps the card back into its elastic border.
+ * positions. Pulling back near the origin before reordering enters a magnetic
+ * capture field (a shrinking constraint box) that pulls the card back into its
+ * elastic border.
  */
 
 const ROWS = ['primary', 'operations', 'edge'] as const;
@@ -147,11 +148,17 @@ const LOAD_BARS = [
 const BORDER_CONSTRAINTS = { top: 0, right: 0, bottom: 0, left: 0 };
 const BORDER_ELASTIC = 0.18;
 const BREAK_DISTANCE = 56;
-const RETETHER_DISTANCE = 24;
+const MAGNET_DISTANCE = 44;
+const RETETHER_DISTANCE = 18;
 const SPRING_TRANSITION = { type: 'spring' as const, visualDuration: 0.32, bounce: 0.2 };
 const SQUISH_TRANSITION = {
 	duration: 0.36,
 	times: [0, 0.24, 0.62, 1],
+	ease: ['easeOut', 'easeInOut', 'easeOut'] as const,
+};
+const DOCK_TRANSITION = {
+	duration: 0.24,
+	times: [0, 0.35, 0.72, 1],
 	ease: ['easeOut', 'easeInOut', 'easeOut'] as const,
 };
 
@@ -173,13 +180,16 @@ function cloneInitialRows(): Record<RowId, Widget[]> {
 	};
 }
 
+type SnapKind = 'break' | 'dock' | null;
+
 type DragState = {
 	id: string;
 	brokenFree: boolean;
 	hasReordered: boolean;
-	snapping: boolean;
+	snapping: SnapKind;
 	pullDir: PullDirection | null;
 	tension: number;
+	magnetPull: number;
 	originRect: {
 		left: number;
 		top: number;
@@ -192,10 +202,10 @@ type DragState = {
 let rows = $state<Record<RowId, Widget[]>>(cloneInitialRows());
 let drag = $state<DragState | null>(null);
 let announcement = $state('');
-let breakSnapTimer: ReturnType<typeof setTimeout> | null = null;
+let snapTimer: ReturnType<typeof setTimeout> | null = null;
 
 onDestroy(() => {
-	if (breakSnapTimer) clearTimeout(breakSnapTimer);
+	if (snapTimer) clearTimeout(snapTimer);
 });
 
 const phase = $derived<'idle' | 'tethered' | 'free'>(
@@ -204,15 +214,16 @@ const phase = $derived<'idle' | 'tethered' | 'free'>(
 
 function startTether(widget: Widget) {
 	const card = document.getElementById(`dashboard-widget-${widget.id}`);
-	if (breakSnapTimer) clearTimeout(breakSnapTimer);
+	if (snapTimer) clearTimeout(snapTimer);
 	announcement = '';
 	drag = {
 		id: widget.id,
 		brokenFree: false,
 		hasReordered: false,
-		snapping: false,
+		snapping: null,
 		pullDir: null,
 		tension: 0,
+		magnetPull: 0,
 		originRect: card
 			? {
 					left: card.offsetLeft,
@@ -228,32 +239,52 @@ function startTether(widget: Widget) {
 function breakFree(widget: Widget) {
 	if (!drag || drag.id !== widget.id) return;
 	drag.brokenFree = true;
-	drag.snapping = true;
-	if (breakSnapTimer) clearTimeout(breakSnapTimer);
-	breakSnapTimer = setTimeout(() => {
-		if (drag?.id === widget.id) drag.snapping = false;
+	drag.magnetPull = 0;
+	drag.snapping = 'break';
+	if (snapTimer) clearTimeout(snapTimer);
+	snapTimer = setTimeout(() => {
+		if (drag?.id === widget.id && drag.snapping === 'break') drag.snapping = null;
 	}, 380);
 	announcement = `${widget.title} broke free from its border`;
 }
 
 function retether(widget: Widget) {
 	if (!drag || drag.id !== widget.id) return;
-	if (breakSnapTimer) clearTimeout(breakSnapTimer);
 	drag.brokenFree = false;
-	drag.snapping = false;
+	drag.magnetPull = 0;
+	drag.snapping = 'dock';
+	if (snapTimer) clearTimeout(snapTimer);
+	snapTimer = setTimeout(() => {
+		if (drag?.id === widget.id && drag.snapping === 'dock') drag.snapping = null;
+	}, 260);
 	announcement = `${widget.title} snapped back into its border`;
 }
 
 function resolveWidgetConstraints(widget: Widget, { offset }: DragConstraintsInfo) {
 	if (drag?.id !== widget.id) startTether(widget);
-	if (!drag || drag.hasReordered) return false;
+	if (!drag || drag.hasReordered) {
+		if (drag) drag.magnetPull = 0;
+		return false;
+	}
 
 	const absX = Math.abs(offset.x);
 	const absY = Math.abs(offset.y);
 	const distance = Math.max(absX, absY);
 
 	if (drag.brokenFree) {
-		if (distance >= RETETHER_DISTANCE) return false;
+		if (distance >= MAGNET_DISTANCE) {
+			drag.magnetPull = 0;
+			return false;
+		}
+		if (distance >= RETETHER_DISTANCE) {
+			// Quadratic shrinking box creates a continuous magnetic pull from MAGNET_DISTANCE down to BORDER_CONSTRAINTS.
+			const t = (distance - RETETHER_DISTANCE) / (MAGNET_DISTANCE - RETETHER_DISTANCE);
+			const pull = t * t;
+			drag.magnetPull = 1 - t;
+			const bx = pull * absX;
+			const by = pull * absY;
+			return { left: -bx, right: bx, top: -by, bottom: by };
+		}
 		retether(widget);
 	}
 
@@ -276,18 +307,25 @@ function resolveWidgetConstraints(widget: Widget, { offset }: DragConstraintsInf
 
 function clearDrag(widget?: Widget) {
 	if (widget && drag?.id !== widget.id) return;
-	if (breakSnapTimer) clearTimeout(breakSnapTimer);
+	if (snapTimer) clearTimeout(snapTimer);
 	drag = null;
 }
 
-function getSquishAnimate(isActive: boolean, isFree: boolean, isSnapping: boolean) {
+function getSquishAnimate(isActive: boolean, isFree: boolean, snapKind: SnapKind) {
 	const pullDir = drag?.pullDir ?? null;
 	const tension = drag?.tension ?? 0;
+	const magnetPull = drag?.magnetPull ?? 0;
 	const horizontal = !pullDir || pullDir === 'left' || pullDir === 'right';
-	if (isSnapping) {
+	if (snapKind === 'break') {
 		return {
 			scaleX: horizontal ? [1.05, 1.15, 0.94, 1.03] : [0.96, 0.87, 1.07, 1.03],
 			scaleY: horizontal ? [0.96, 0.87, 1.07, 1.03] : [1.05, 1.15, 0.94, 1.03],
+		};
+	}
+	if (snapKind === 'dock') {
+		return {
+			scaleX: [1.02, 0.965, 1.01, 1],
+			scaleY: [1.02, 0.965, 1.01, 1],
 		};
 	}
 	if (isActive && !isFree) {
@@ -296,12 +334,19 @@ function getSquishAnimate(isActive: boolean, isFree: boolean, isSnapping: boolea
 			scaleY: pullDir ? (horizontal ? 1 - tension * 0.035 : 1 + tension * 0.055) : 1,
 		};
 	}
-	return isFree ? { scaleX: 1.03, scaleY: 1.03 } : { scaleX: 1, scaleY: 1 };
+	if (isFree) {
+		const liftedScale = 1 + 0.03 * (1 - magnetPull);
+		return { scaleX: liftedScale, scaleY: liftedScale };
+	}
+	return { scaleX: 1, scaleY: 1 };
 }
 
-function getSquishTransition(isActive: boolean, isFree: boolean, isSnapping: boolean) {
-	if (isSnapping) return SQUISH_TRANSITION;
-	if (isActive && !isFree) return { duration: 0.06, ease: 'linear' as const };
+function getSquishTransition(isActive: boolean, isFree: boolean, snapKind: SnapKind) {
+	if (snapKind === 'break') return SQUISH_TRANSITION;
+	if (snapKind === 'dock') return DOCK_TRANSITION;
+	if (isActive && (!isFree || (drag?.magnetPull ?? 0) > 0)) {
+		return { duration: 0.06, ease: 'linear' as const };
+	}
 	return SPRING_TRANSITION;
 }
 
@@ -366,9 +411,9 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 		<div class="flex items-center gap-2 font-mono text-[0.7rem] text-foreground-alt">
 			<span
 				class="inline-block size-2 rounded-full transition-colors duration-150"
-				style="background-color: {phase === 'free'
+				style="background-color: {phase === 'free' && (drag?.magnetPull ?? 0) === 0
 					? '#cdd97f'
-					: phase === 'tethered'
+					: phase === 'tethered' || (drag?.magnetPull ?? 0) > 0
 						? 'oklch(70% 0.19 328)'
 						: '#7f8cf5'}"
 			></span>
@@ -376,9 +421,13 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 				<span>Elastic border constraint ({Math.round(drag.tension * 100)}%) — pull past border to break free</span>
 			{:else if phase === 'free' && drag}
 				<span>
-					{drag.hasReordered
-						? 'Free drag — reorder within a row or drag across rows'
-						: 'Free drag — reorder across rows, or return home to re-tether'}
+					{#if drag.magnetPull > 0}
+						Magnetic pull ({Math.round(drag.magnetPull * 100)}%) — pulling back into border
+					{:else if drag.hasReordered}
+						Free drag — reorder within a row or drag across rows
+					{:else}
+						Free drag — reorder across rows, or return home to magnet-dock
+					{/if}
 				</span>
 			{:else}
 				<span>Pull past a card's elastic border to break free and reorder</span>
@@ -392,7 +441,8 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 		<Reorder.Board canMove={(card: Widget) => drag?.id === card.id && drag.brokenFree}>
 			<div class="relative flex min-w-[460px] flex-col gap-2.5">
 				<AnimatePresence>
-					{#if phase === 'tethered' && drag?.originRect}
+					{#if drag?.originRect && (phase === 'tethered' || drag.magnetPull > 0)}
+						{@const outlineStrength = phase === 'tethered' ? 45 + drag.tension * 55 : 25 + drag.magnetPull * 65}
 						<motion.div
 							aria-hidden="true"
 							data-widget-origin-outline
@@ -402,13 +452,16 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 								top: `${drag.originRect.top}px`,
 								width: `${drag.originRect.width}px`,
 								height: `${drag.originRect.height}px`,
-								borderColor: `color-mix(in oklch, ${drag.originRect.accent} ${Math.round(45 + drag.tension * 55)}%, transparent)`,
-								backgroundColor: `color-mix(in oklch, ${drag.originRect.accent} 6%, transparent)`,
+								borderColor: `color-mix(in oklch, ${drag.originRect.accent} ${Math.round(outlineStrength)}%, transparent)`,
+								backgroundColor: `color-mix(in oklch, ${drag.originRect.accent} ${phase === 'tethered' ? 6 : Math.round(4 + drag.magnetPull * 10)}%, transparent)`,
 							}}
 							initial={{ opacity: 0, scale: 0.98 }}
-							animate={{ opacity: 1, scale: 1 }}
+							animate={{
+								opacity: 1,
+								scale: phase === 'tethered' ? 1 : 1 + (1 - drag.magnetPull) * 0.03,
+							}}
 							exit={{ opacity: 0, scale: 0.92 }}
-							transition={{ duration: 0.18, ease: 'easeOut' }}
+							transition={{ duration: 0.14, ease: 'easeOut' }}
 						/>
 					{/if}
 				</AnimatePresence>
@@ -435,7 +488,7 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 						{#snippet children({ item: widget, id: index }: { item: Widget; id: number })}
 							{@const isActive = drag?.id === widget.id}
 							{@const isFree = isActive && Boolean(drag?.brokenFree)}
-							{@const isSnapping = isActive && Boolean(drag?.snapping)}
+							{@const snapKind: SnapKind = isActive ? (drag?.snapping ?? null) : null}
 							<Reorder.Item
 								id={`dashboard-widget-${widget.id}`}
 								value={widget}
@@ -445,7 +498,13 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 								aria-label={`${widget.title} (${widget.size}), position ${index + 1} in ${meta.label}`}
 								aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
 								data-dashboard-card={widget.id}
-								data-widget-phase={isActive ? (isFree ? 'free' : 'tethered') : 'idle'}
+								data-widget-phase={isActive
+									? isFree
+										? (drag?.magnetPull ?? 0) > 0
+											? 'magnetic'
+											: 'free'
+										: 'tethered'
+									: 'idle'}
 								dragConstraints={(info: DragConstraintsInfo) => resolveWidgetConstraints(widget, info)}
 								dragElastic={BORDER_ELASTIC}
 								whileDrag={{ zIndex: 30, cursor: 'grabbing' }}
@@ -456,17 +515,21 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 							>
 								<motion.div
 									initial={false}
-									animate={getSquishAnimate(isActive, isFree, isSnapping)}
-									transition={getSquishTransition(isActive, isFree, isSnapping)}
+									animate={getSquishAnimate(isActive, isFree, snapKind)}
+									transition={getSquishTransition(isActive, isFree, snapKind)}
 									class="bg-background border-border relative flex h-full w-full flex-1 flex-col justify-between overflow-hidden rounded-lg border p-3 transition-shadow duration-200"
 									style={{
-										transformOrigin: isActive && drag?.pullDir ? TRAILING_ORIGIN[drag.pullDir] : '50% 50%',
+										transformOrigin:
+											isActive && snapKind !== 'dock' && drag?.pullDir
+												? TRAILING_ORIGIN[drag.pullDir]
+												: '50% 50%',
 										borderColor: isActive ? widget.accent : undefined,
-										boxShadow: isFree
-											? '0 18px 36px -12px rgba(0, 0, 0, 0.45)'
-											: isActive
-												? '0 8px 18px -10px rgba(0, 0, 0, 0.25)'
-												: undefined,
+										boxShadow:
+											isFree && (drag?.magnetPull ?? 0) === 0
+												? '0 18px 36px -12px rgba(0, 0, 0, 0.45)'
+												: isActive
+													? '0 8px 18px -10px rgba(0, 0, 0, 0.25)'
+													: undefined,
 									}}
 								>
 								<div class="flex items-start justify-between gap-2">

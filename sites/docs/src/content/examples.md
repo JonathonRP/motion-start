@@ -184,8 +184,9 @@ functional `dragConstraints` resolver for variable-size dashboard cards. Each ca
 to its own border (`{ top: 0, right: 0, bottom: 0, left: 0 }` with `dragElastic={0.18}`); once
 `offset` overcomes the border threshold, the resolver returns `false` on that same frame so the
 card breaks free to reorder horizontally within its row or cross into any other row. Pulling back
-inside the re-tether threshold before reordering snaps the card back into its elastic border. Click
-any card's size badge to resize it live, or use arrow keys when focused.
+near the origin before reordering enters a magnetic capture zone—returning a shrinking bounding box
+that smoothly pulls the card back into its elastic border. Click any card's size badge to resize it
+live, or use arrow keys when focused.
 
 <DemoContainer class="py-8">
 	<DashboardWidgetsDemo />
@@ -207,13 +208,23 @@ any card's size badge to resize it live, or use arrow keys when focused.
 					value={widget}
 					dragConstraints={({ offset }) => {
 						if (drag?.hasReordered) return false;
-						const distance = Math.max(Math.abs(offset.x), Math.abs(offset.y));
-						if (drag?.brokenFree && distance >= 24) return false;
+						const absX = Math.abs(offset.x);
+						const absY = Math.abs(offset.y);
+						const distance = Math.max(absX, absY);
+						if (drag?.brokenFree) {
+							if (distance >= 44) return false;
+							if (distance >= 18) {
+								const t = (distance - 18) / (44 - 18);
+								const bx = t * t * absX;
+								const by = t * t * absY;
+								return { left: -bx, right: bx, top: -by, bottom: by };
+							}
+							retether(widget);
+						}
 						if (distance >= 56) {
 							breakFree(widget);
 							return false;
 						}
-						retether(widget);
 						return { top: 0, right: 0, bottom: 0, left: 0 };
 					}}
 					dragElastic={0.18}
