@@ -9,7 +9,9 @@ import { onDestroy, tick } from 'svelte';
  * `dragConstraints` resolver. Each card starts tethered to its current border
  * (`{ top: 0, right: 0, bottom: 0, left: 0 }` with `dragElastic={0.18}`); once
  * `offset` overcomes the break-free threshold, the resolver returns `false` on
- * that same frame so the card drags freely and reorders across rows and positions.
+ * that same frame so the card drags freely and reorders across rows and
+ * positions. Pulling back inside the re-tether threshold before reordering
+ * snaps the card back into its elastic border.
  */
 
 const ROWS = ['primary', 'operations', 'edge'] as const;
@@ -145,6 +147,7 @@ const LOAD_BARS = [
 const BORDER_CONSTRAINTS = { top: 0, right: 0, bottom: 0, left: 0 };
 const BORDER_ELASTIC = 0.18;
 const BREAK_DISTANCE = 56;
+const RETETHER_DISTANCE = 24;
 const SPRING_TRANSITION = { type: 'spring' as const, visualDuration: 0.32, bounce: 0.2 };
 const SQUISH_TRANSITION = {
 	duration: 0.36,
@@ -173,6 +176,7 @@ function cloneInitialRows(): Record<RowId, Widget[]> {
 type DragState = {
 	id: string;
 	brokenFree: boolean;
+	hasReordered: boolean;
 	snapping: boolean;
 	pullDir: PullDirection | null;
 	tension: number;
@@ -205,6 +209,7 @@ function startTether(widget: Widget) {
 	drag = {
 		id: widget.id,
 		brokenFree: false,
+		hasReordered: false,
 		snapping: false,
 		pullDir: null,
 		tension: 0,
@@ -224,7 +229,6 @@ function breakFree(widget: Widget) {
 	if (!drag || drag.id !== widget.id) return;
 	drag.brokenFree = true;
 	drag.snapping = true;
-	drag.originRect = null;
 	if (breakSnapTimer) clearTimeout(breakSnapTimer);
 	breakSnapTimer = setTimeout(() => {
 		if (drag?.id === widget.id) drag.snapping = false;
@@ -232,19 +236,35 @@ function breakFree(widget: Widget) {
 	announcement = `${widget.title} broke free from its border`;
 }
 
-function resolveWidgetConstraints(widget: Widget, { offset, constraints }: DragConstraintsInfo) {
+function retether(widget: Widget) {
+	if (!drag || drag.id !== widget.id) return;
+	if (breakSnapTimer) clearTimeout(breakSnapTimer);
+	drag.brokenFree = false;
+	drag.snapping = false;
+	announcement = `${widget.title} snapped back into its border`;
+}
+
+function resolveWidgetConstraints(widget: Widget, { offset }: DragConstraintsInfo) {
 	if (drag?.id !== widget.id) startTether(widget);
-	if (!drag || drag.brokenFree || constraints === false) return false;
+	if (!drag || drag.hasReordered) return false;
 
 	const absX = Math.abs(offset.x);
 	const absY = Math.abs(offset.y);
 	const distance = Math.max(absX, absY);
+
+	if (drag.brokenFree) {
+		if (distance >= RETETHER_DISTANCE) return false;
+		retether(widget);
+	}
+
 	drag.tension = Math.min(1, distance / BREAK_DISTANCE);
 
 	if (absX >= absY && absX > 3) {
 		drag.pullDir = offset.x > 0 ? 'right' : 'left';
 	} else if (absY > 3) {
 		drag.pullDir = offset.y > 0 ? 'bottom' : 'top';
+	} else {
+		drag.pullDir = null;
 	}
 
 	if (distance >= BREAK_DISTANCE) {
@@ -354,8 +374,12 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 			></span>
 			{#if phase === 'tethered' && drag}
 				<span>Elastic border constraint ({Math.round(drag.tension * 100)}%) — pull past border to break free</span>
-			{:else if phase === 'free'}
-				<span>Free drag — reorder within a row or drag across rows</span>
+			{:else if phase === 'free' && drag}
+				<span>
+					{drag.hasReordered
+						? 'Free drag — reorder within a row or drag across rows'
+						: 'Free drag — reorder across rows, or return home to re-tether'}
+				</span>
 			{:else}
 				<span>Pull past a card's elastic border to break free and reorder</span>
 			{/if}
@@ -399,7 +423,11 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 						values={rows[rowId]}
 						onReorder={(next: Widget[]) => {
 							if (!drag || drag.brokenFree) {
+								const changed =
+									next.length !== rows[rowId].length ||
+									next.some((item, i) => item.id !== rows[rowId][i]?.id);
 								rows[rowId] = next;
+								if (drag && changed) drag.hasReordered = true;
 							}
 						}}
 						class={`flex items-stretch gap-2.5 rounded-lg ${meta.minHeight} ${rows[rowId].length === 0 ? 'border border-dashed border-border/60' : ''}`}

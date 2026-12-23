@@ -183,26 +183,37 @@ Combine `Reorder.Board`, horizontal `Reorder.Group` rows (`axis="x"`), and `Reor
 functional `dragConstraints` resolver for variable-size dashboard cards. Each card starts tethered
 to its own border (`{ top: 0, right: 0, bottom: 0, left: 0 }` with `dragElastic={0.18}`); once
 `offset` overcomes the border threshold, the resolver returns `false` on that same frame so the
-card breaks free to reorder horizontally within its row or cross into any other row. Click any
-card's size badge to resize it live, or use arrow keys when focused.
+card breaks free to reorder horizontally within its row or cross into any other row. Pulling back
+inside the re-tether threshold before reordering snaps the card back into its elastic border. Click
+any card's size badge to resize it live, or use arrow keys when focused.
 
 <DemoContainer class="py-8">
 	<DashboardWidgetsDemo />
 </DemoContainer>
 
 ```svelte
-<Reorder.Board canMove={(card) => brokenFreeId === card.id}>
+<Reorder.Board canMove={(card) => drag?.id === card.id && drag.brokenFree}>
 	{#each rows as row (row.id)}
-		<Reorder.Group axis="x" values={row.items} onReorder={(next) => (row.items = next)}>
+		<Reorder.Group
+			axis="x"
+			values={row.items}
+			onReorder={(next) => {
+				row.items = next;
+				if (drag) drag.hasReordered = true;
+			}}
+		>
 			{#snippet children({ item: widget })}
 				<Reorder.Item
 					value={widget}
-					dragConstraints={({ offset, constraints }) => {
-						if (brokenFreeId === widget.id || constraints === false) return false;
-						if (Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= 56) {
-							brokenFreeId = widget.id;
+					dragConstraints={({ offset }) => {
+						if (drag?.hasReordered) return false;
+						const distance = Math.max(Math.abs(offset.x), Math.abs(offset.y));
+						if (drag?.brokenFree && distance >= 24) return false;
+						if (distance >= 56) {
+							breakFree(widget);
 							return false;
 						}
+						retether(widget);
 						return { top: 0, right: 0, bottom: 0, left: 0 };
 					}}
 					dragElastic={0.18}
