@@ -4,6 +4,9 @@ import type { TransitionConfig } from 'svelte/transition';
 import type {
 	attachMotion,
 	createMotionPreset,
+	DragConstraintsInfo,
+	DragConstraintsResolver,
+	DragConstraintsValue,
 	getSpringOptions,
 	HTMLMotionProps,
 	MotionAttachmentOptions,
@@ -13,6 +16,7 @@ import type {
 	motionEnter,
 	motionExit,
 	motionProps,
+	ResolvedConstraints,
 	Spring,
 	SpringFactory,
 	SpringGenerator,
@@ -97,5 +101,41 @@ describe('public entry type surface', () => {
 		assertType<number>(resolved.stiffness);
 		assertType<number>(resolved.damping);
 		assertType<number>(resolved.mass);
+	});
+
+	it('supports functional dragConstraints with DragConstraintsInfo and rejects null', () => {
+		const resolver: DragConstraintsResolver = ({ offset, target, velocity, point, delta, constraints }) => {
+			assertType<number>(offset.x);
+			assertType<number>(target.y);
+			assertType<number>(velocity.x);
+			assertType<number>(point.x);
+			assertType<number>(delta.y);
+			assertType<ResolvedConstraints | false | undefined>(constraints);
+
+			if (constraints === false || Math.hypot(offset.x, offset.y) > 56) {
+				return false;
+			}
+			return { top: 0, right: 0, bottom: 0, left: 0 };
+		};
+
+		assertType<HTMLMotionProps<'div'>>({
+			drag: true,
+			dragConstraints: resolver,
+		});
+
+		assertType<DragConstraintsValue>(false);
+		assertType<DragConstraintsValue>({ left: -50, right: 50 });
+		assertType<DragConstraintsInfo>({
+			point: { x: 0, y: 0 },
+			delta: { x: 0, y: 0 },
+			offset: { x: 10, y: 20 },
+			velocity: { x: 0, y: 0 },
+			target: { x: 10, y: 20 },
+			constraints: undefined,
+		});
+
+		// @ts-expect-error null is not a valid dragConstraints return value
+		const invalidResolver: DragConstraintsResolver = () => null;
+		void invalidResolver;
 	});
 });

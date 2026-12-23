@@ -179,27 +179,55 @@ Read more in [Reorder](/docs/components/reorder).
 
 ## Dashboard widgets
 
-Combine `Reorder.Board`, horizontal `Reorder.Group` rows (`axis="x"`), and `Reorder.Item` with
-elastic `dragConstraints` for variable-size dashboard cards. Each card starts tethered to its own
-border (`dragConstraints={{ top: 0, right: 0, bottom: 0, left: 0 }}`, `dragElastic={0.18}`); once
-your pull overcomes the card's border threshold, `dragConstraints` releases to `false` so the card
-breaks free to reorder horizontally within its row or cross into any other row. Click any card's
-size badge to resize it live, or use arrow keys when focused.
+Combine `Reorder.Board`, horizontal `Reorder.Group` rows (`axis="x"`), and `Reorder.Item` with a
+functional `dragConstraints` resolver for variable-size dashboard cards. Each card starts tethered
+to its own border (`{ top: 0, right: 0, bottom: 0, left: 0 }` with `dragElastic={0.18}`); once
+`offset` overcomes the border threshold, the resolver returns `false` on that same frame so the
+card breaks free to reorder horizontally within its row or cross into any other row. Pulling back
+near the origin before reordering enters a magnetic capture zone—returning a shrinking bounding box
+that smoothly pulls the card back into its elastic border. Click any card's size badge to resize it
+live, or use arrow keys when focused.
 
 <DemoContainer class="py-8">
 	<DashboardWidgetsDemo />
 </DemoContainer>
 
 ```svelte
-<Reorder.Board canMove={(card) => brokenFreeId === card.id}>
+<Reorder.Board canMove={(card) => drag?.id === card.id && drag.brokenFree}>
 	{#each rows as row (row.id)}
-		<Reorder.Group axis="x" values={row.items} onReorder={(next) => (row.items = next)}>
+		<Reorder.Group
+			axis="x"
+			values={row.items}
+			onReorder={(next) => {
+				row.items = next;
+				if (drag) drag.hasReordered = true;
+			}}
+		>
 			{#snippet children({ item: widget })}
 				<Reorder.Item
 					value={widget}
-					dragConstraints={brokenFreeId === widget.id ? false : { top: 0, right: 0, bottom: 0, left: 0 }}
+					dragConstraints={({ offset }) => {
+						if (drag?.hasReordered) return false;
+						const absX = Math.abs(offset.x);
+						const absY = Math.abs(offset.y);
+						const distance = Math.max(absX, absY);
+						if (drag?.brokenFree) {
+							if (distance >= 44) return false;
+							if (distance >= 18) {
+								const t = (distance - 18) / (44 - 18);
+								const bx = t * t * absX;
+								const by = t * t * absY;
+								return { left: -bx, right: bx, top: -by, bottom: by };
+							}
+							retether(widget);
+						}
+						if (distance >= 56) {
+							breakFree(widget);
+							return false;
+						}
+						return { top: 0, right: 0, bottom: 0, left: 0 };
+					}}
 					dragElastic={0.18}
-					onDrag={(_event, info) => maybeBreakFree(widget, info)}
 					class={SIZE_CLASSES[widget.size]}
 				>
 					<!-- widget content -->
