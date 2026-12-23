@@ -138,9 +138,13 @@ export type { MotionConfigProps } from './components/MotionConfig/index.js';
 export { useDeprecatedLayoutGroupContext } from './context/LayoutGroupContext.svelte.js';
 export type { EventInfo } from './events/types.js';
 export type {
+	DragConstraintsInfo,
+	DragConstraintsResolver,
+	DragConstraintsValue,
 	DragElastic,
 	DraggableProps,
 	DragHandlers,
+	ResolvedConstraints,
 } from './gestures/drag/types.js';
 export type { LayoutProps } from './motion/features/layout/types.js';
 export * from './motion/features/types.js';

@@ -3,17 +3,33 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
-import type { RefObject } from '../../utils/safe-react-types.js';
-import type { PanInfo } from '../pan/PanSession.js';
-import type { Inertia, TargetAndTransition } from '../../types.js';
-import type { DragControls } from './use-drag-controls.js';
-import type { MotionValue } from '../../value/index.js';
 import type { VariantLabels } from '../../motion/types.js';
-import type { Axis, BoundingBox } from '../../projection/geometry/types.js';
+import type { Axis, BoundingBox, Point } from '../../projection/geometry/types.js';
+import type { Inertia, TargetAndTransition } from '../../types.js';
+import type { RefObject } from '../../utils/safe-react-types.js';
+import type { MotionValue } from '../../value/index.js';
+import type { PanInfo } from '../pan/PanSession.js';
+import type { DragControls } from './use-drag-controls.js';
 
 export type DragHandler = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => void;
 
 export type DragElastic = boolean | number | Partial<BoundingBox>;
+
+export type DragConstraintsValue = false | Partial<BoundingBox> | RefObject<Element>;
+
+export interface DragConstraintsInfo extends PanInfo {
+	/**
+	 * Unconstrained target position (`originPoint + offset`) in pixels.
+	 */
+	target: Point;
+
+	/**
+	 * Previously resolved constraints for this drag session, or `undefined` on the first evaluation of the drag.
+	 */
+	constraints: ResolvedConstraints | false | undefined;
+}
+
+export type DragConstraintsResolver = (info: DragConstraintsInfo) => DragConstraintsValue | undefined;
 
 export interface ResolvedConstraints {
 	x: Partial<Axis>;
@@ -165,11 +181,24 @@ export interface DraggableProps extends DragHandlers {
 	 * This `ref` should be passed both to the draggable component's `dragConstraints` prop, and the `ref`
 	 * of the component you want to use as constraints.
 	 *
+	 * It can also accept a resolver function called on each drag move with `{ point, delta, offset, velocity, target, constraints }`,
+	 * returning a `Partial<BoundingBox>`, a `RefObject<Element>`, or `false` / `undefined` to release constraints.
+	 *
 	 * ```svelte
 	 * // In pixels
 	 * <motion.div
 	 *   drag="x"
 	 *   dragConstraints={{ left: 0, right: 300 }}
+	 * />
+	 *
+	 * // Dynamic break-free resolver
+	 * <motion.div
+	 *   drag
+	 *   dragConstraints={({ offset, constraints }) =>
+	 *     constraints === false || Math.hypot(offset.x, offset.y) > 56
+	 *       ? false
+	 *       : { top: 0, right: 0, bottom: 0, left: 0 }
+	 *   }
 	 * />
 	 *
 	 * // As a ref to another element
@@ -183,7 +212,7 @@ export interface DraggableProps extends DragHandlers {
 	 * </motion.div>
 	 * ```
 	 */
-	dragConstraints?: false | Partial<BoundingBox> | RefObject<Element>;
+	dragConstraints?: DragConstraintsValue | DragConstraintsResolver;
 
 	/**
 	 * The degree of movement allowed outside constraints. 0 = no movement, 1 =

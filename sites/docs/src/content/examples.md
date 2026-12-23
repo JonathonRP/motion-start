@@ -197,7 +197,12 @@ size badge to resize it live, or use arrow keys when focused.
 			{#snippet children({ item: widget })}
 				<Reorder.Item
 					value={widget}
-					dragConstraints={brokenFreeId === widget.id ? false : { top: 0, right: 0, bottom: 0, left: 0 }}
+					dragConstraints={({ offset, constraints }) => {
+						if (brokenFreeId === widget.id || constraints === false) return false;
+						return Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= 56
+							? false
+							: { top: 0, right: 0, bottom: 0, left: 0 };
+					}}
 					dragElastic={0.18}
 					onDrag={(_event, info) => maybeBreakFree(widget, info)}
 					class={SIZE_CLASSES[widget.size]}

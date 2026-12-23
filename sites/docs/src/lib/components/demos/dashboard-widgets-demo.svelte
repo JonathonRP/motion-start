@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Button } from '@svecodocs/kit';
-import { AnimatePresence, motion, type PanInfo, Reorder } from 'motion-start';
+import { AnimatePresence, type DragConstraintsInfo, motion, type PanInfo, Reorder } from 'motion-start';
 import { onDestroy, tick } from 'svelte';
 
 /*
@@ -215,6 +215,11 @@ function startTether(widget: Widget) {
 		: null;
 }
 
+function resolveWidgetConstraints(widgetId: string, { offset, constraints }: DragConstraintsInfo) {
+	if (brokenFreeId === widgetId || constraints === false) return false;
+	return Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= BREAK_DISTANCE ? false : BORDER_CONSTRAINTS;
+}
+
 function handleDrag(_event: Event, info: PanInfo, widget: Widget) {
 	if (draggingId !== widget.id) startTether(widget);
 	if (brokenFreeId === widget.id) return;
@@ -409,7 +414,7 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 								aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
 								data-dashboard-card={widget.id}
 								data-widget-phase={isActive ? (isFree ? 'free' : 'tethered') : 'idle'}
-								dragConstraints={isFree ? false : BORDER_CONSTRAINTS}
+								dragConstraints={(info: DragConstraintsInfo) => resolveWidgetConstraints(widget.id, info)}
 								dragElastic={BORDER_ELASTIC}
 								whileDrag={{ zIndex: 30, cursor: 'grabbing' }}
 								transition={SPRING_TRANSITION}

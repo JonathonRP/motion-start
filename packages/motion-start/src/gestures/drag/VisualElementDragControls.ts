@@ -3,38 +3,39 @@ based on framer-motion@11.11.11,
 Copyright (c) 2018 Framer B.V.
 */
 
-import { invariant } from '../../utils/errors.js';
-import { PanSession, type PanInfo } from '../pan/PanSession.js';
-import type { ResolvedConstraints } from './types.js';
-import { type Lock, getGlobalLock } from './utils/lock.js';
-import { isRefObject } from '../../utils/is-ref-object.js';
-import {
-	calcRelativeConstraints,
-	calcViewportConstraints,
-	applyConstraints,
-	rebaseAxisConstraints,
-	resolveDragElastic,
-	defaultElastic,
-	calcOrigin,
-} from './utils/constraints.js';
-import type { VisualElement } from '../../render/VisualElement.svelte.js';
+import { animateMotionValue } from '../../animation/interfaces/motion-value.js';
+import { addDomEvent } from '../../events/add-dom-event.js';
+import { extractEventInfo } from '../../events/event-info.js';
+import { frame } from '../../frameloop/index.js';
 import type { MotionProps } from '../../motion/types.js';
-import type { Axis, Point } from '../../projection/geometry/types.js';
+import { convertBoundingBoxToBox, convertBoxToBoundingBox } from '../../projection/geometry/conversion.js';
+import { calcLength } from '../../projection/geometry/delta-calc.js';
 import { createBox } from '../../projection/geometry/models.js';
+import type { Axis, Box, Point } from '../../projection/geometry/types.js';
+import type { LayoutUpdateData } from '../../projection/node/types.js';
 import { eachAxis } from '../../projection/utils/each-axis.js';
 import { measurePageBox } from '../../projection/utils/measure.js';
-import { extractEventInfo } from '../../events/event-info.js';
+import type { VisualElement } from '../../render/VisualElement.svelte.js';
 import type { Transition } from '../../types.js';
-import { convertBoundingBoxToBox, convertBoxToBoundingBox } from '../../projection/geometry/conversion.js';
-import type { LayoutUpdateData } from '../../projection/node/types.js';
-import { addDomEvent } from '../../events/add-dom-event.js';
-import { calcLength } from '../../projection/geometry/delta-calc.js';
-import { mixNumber } from '../../utils/mix/number.js';
-import { percent } from '../../value/types/numbers/units.js';
-import { animateMotionValue } from '../../animation/interfaces/motion-value.js';
+import { invariant } from '../../utils/errors.js';
 import { getContextWindow } from '../../utils/get-context-window.js';
-import { frame } from '../../frameloop/index.js';
+import { isRefObject } from '../../utils/is-ref-object.js';
+import { mixNumber } from '../../utils/mix/number.js';
+import type { RefObject } from '../../utils/safe-react-types.js';
+import { percent } from '../../value/types/numbers/units.js';
 import { addValueToWillChange } from '../../value/use-will-change/add-will-change.js';
+import { type PanInfo, PanSession } from '../pan/PanSession.js';
+import type { DragConstraintsValue, ResolvedConstraints } from './types.js';
+import {
+	applyConstraints,
+	calcOrigin,
+	calcRelativeConstraints,
+	calcViewportConstraints,
+	defaultElastic,
+	rebaseAxisConstraints,
+	resolveDragElastic,
+} from './utils/constraints.js';
+import { getGlobalLock, type Lock } from './utils/lock.js';
 
 export const elementDragControls = new WeakMap<VisualElement<unknown>, VisualElementDragControls>();
 
@@ -73,6 +74,10 @@ export class VisualElementDragControls {
 	private constraints: ResolvedConstraints | false = false;
 
 	private hasMutatedConstraints = false;
+
+	private hasResolvedConstraintsInSession = false;
+
+	private resolvedRefConstraints = new WeakMap<RefObject<Element>, ResolvedConstraints | false>();
 
 	/**
 	 * The per-axis resolved elastic values.
@@ -118,12 +123,10 @@ export class VisualElementDragControls {
 
 			this.currentDirection = null;
 
-			this.resolveConstraints();
+			this.hasResolvedConstraintsInSession = false;
+			this.resolvedRefConstraints = new WeakMap();
 
-			if (this.visualElement.projection) {
-				this.visualElement.projection.isAnimationBlocked = true;
-				this.visualElement.projection.target = undefined;
-			}
+			this.getLayout();
 
 			/**
 			 * Record gesture origin
@@ -149,6 +152,13 @@ export class VisualElementDragControls {
 
 				this.originPoint[axis] = current;
 			});
+
+			this.resolveConstraints();
+
+			if (this.visualElement.projection) {
+				this.visualElement.projection.isAnimationBlocked = true;
+				this.visualElement.projection.target = undefined;
+			}
 
 			// Fire onDragStart event
 			if (onDragStart) {
@@ -181,6 +191,9 @@ export class VisualElementDragControls {
 
 				return;
 			}
+
+			// Resolve functional dragConstraints once per move before applying axis bounds
+			this.resolveDynamicConstraints(info);
 
 			// Update each point with the latest position
 			this.updateAxis('x', info.point, offset);
@@ -235,6 +248,9 @@ export class VisualElementDragControls {
 
 	stop(event?: PointerEvent, info?: PanInfo) {
 		const isDragging = this.isDragging;
+		if (isDragging && !this.hasResolvedConstraintsInSession && info) {
+			this.resolveDynamicConstraints(info);
+		}
 		this.cancel();
 		if (!isDragging) return;
 
@@ -249,6 +265,8 @@ export class VisualElementDragControls {
 
 	cancel() {
 		this.isDragging = false;
+		this.hasResolvedConstraintsInSession = false;
+		this.resolvedRefConstraints = new WeakMap();
 		const { projection, animationState } = this.visualElement;
 		if (projection) {
 			projection.isAnimationBlocked = false;
@@ -321,19 +339,79 @@ export class VisualElementDragControls {
 		axisValue.set(next);
 	}
 
+	private getLayout() {
+		return this.visualElement.projection && !this.visualElement.projection.layout
+			? this.visualElement.projection.measure(false)
+			: this.visualElement.projection?.layout;
+	}
+
+	private resolveDynamicConstraints(info: PanInfo) {
+		const { dragConstraints, dragElastic } = this.getProps();
+		if (typeof dragConstraints !== 'function') return;
+
+		const layout = this.getLayout();
+		this.elastic = resolveDragElastic(dragElastic);
+
+		const resolved = dragConstraints({
+			...info,
+			target: {
+				x: this.originPoint.x + info.offset.x,
+				y: this.originPoint.y + info.offset.y,
+			},
+			constraints: this.hasResolvedConstraintsInSession ? this.constraints : undefined,
+		});
+
+		this.hasResolvedConstraintsInSession = true;
+		this.constraints = this.resolveConstraintsValue(resolved, layout);
+	}
+
+	private resolveConstraintsValue(
+		constraintsValue: DragConstraintsValue | undefined,
+		layout: { layoutBox: Box } | undefined
+	): ResolvedConstraints | false {
+		if (!constraintsValue) {
+			return false;
+		}
+
+		if (isRefObject(constraintsValue)) {
+			if (this.resolvedRefConstraints.has(constraintsValue)) {
+				return this.resolvedRefConstraints.get(constraintsValue) ?? false;
+			}
+			const measured = this.resolveRefConstraints(constraintsValue);
+			this.resolvedRefConstraints.set(constraintsValue, measured);
+			return measured;
+		}
+
+		if (!layout) {
+			return false;
+		}
+
+		const relative = calcRelativeConstraints(layout.layoutBox, constraintsValue);
+		eachAxis((axis) => {
+			if (this.getAxisMotionValue(axis)) {
+				relative[axis] = rebaseAxisConstraints(layout.layoutBox[axis], relative[axis]);
+			}
+		});
+		return relative;
+	}
+
 	private resolveConstraints() {
 		const { dragConstraints, dragElastic } = this.getProps();
 
-		const layout =
-			this.visualElement.projection && !this.visualElement.projection.layout
-				? this.visualElement.projection.measure(false)
-				: this.visualElement.projection?.layout;
+		const layout = this.getLayout();
+
+		this.elastic = resolveDragElastic(dragElastic);
+
+		if (typeof dragConstraints === 'function') {
+			this.constraints = false;
+			return;
+		}
 
 		const prevConstraints = this.constraints;
 
 		if (dragConstraints && isRefObject(dragConstraints)) {
 			if (!this.constraints) {
-				this.constraints = this.resolveRefConstraints();
+				this.constraints = this.resolveRefConstraints(dragConstraints);
 			}
 		} else {
 			if (dragConstraints && layout) {
@@ -342,8 +420,6 @@ export class VisualElementDragControls {
 				this.constraints = false;
 			}
 		}
-
-		this.elastic = resolveDragElastic(dragElastic);
 
 		/**
 		 * If we're outputting to external MotionValues, we want to rebase the measured constraints
@@ -358,8 +434,9 @@ export class VisualElementDragControls {
 		}
 	}
 
-	private resolveRefConstraints() {
-		const { dragConstraints: constraints, onMeasureDragConstraints } = this.getProps();
+	private resolveRefConstraints(constraintsRef?: RefObject<Element>) {
+		const { dragConstraints, onMeasureDragConstraints } = this.getProps();
+		const constraints = constraintsRef ?? (isRefObject(dragConstraints) ? dragConstraints : undefined);
 		if (!constraints || !isRefObject(constraints)) return false;
 
 		const constraintsElement = constraints.current as HTMLElement;
@@ -595,6 +672,7 @@ export class VisualElementDragControls {
 			hasLayoutChanged,
 		}: LayoutUpdateData) => {
 			if (this.isDragging && hasLayoutChanged) {
+				this.resolvedRefConstraints = new WeakMap();
 				eachAxis((axis) => {
 					const motionValue = this.getAxisMotionValue(axis);
 					if (!motionValue) return;
