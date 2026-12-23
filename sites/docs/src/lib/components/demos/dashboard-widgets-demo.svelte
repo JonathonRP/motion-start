@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Button } from '@svecodocs/kit';
-import { AnimatePresence, type DragConstraintsInfo, motion, type PanInfo, Reorder } from 'motion-start';
+import { AnimatePresence, type DragConstraintsInfo, motion, Reorder } from 'motion-start';
 import { onDestroy, tick } from 'svelte';
 
 /*
@@ -226,27 +226,25 @@ function breakFree(widget: Widget) {
 }
 
 function resolveWidgetConstraints(widget: Widget, { offset, constraints }: DragConstraintsInfo) {
+	if (draggingId !== widget.id) startTether(widget);
 	if (brokenFreeId === widget.id || constraints === false) return false;
-	if (Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= BREAK_DISTANCE) {
+
+	const absX = Math.abs(offset.x);
+	const absY = Math.abs(offset.y);
+	const distance = Math.max(absX, absY);
+	tension = Math.min(1, distance / BREAK_DISTANCE);
+
+	if (absX >= absY && absX > 3) {
+		pullDir = offset.x > 0 ? 'right' : 'left';
+	} else if (absY > 3) {
+		pullDir = offset.y > 0 ? 'bottom' : 'top';
+	}
+
+	if (distance >= BREAK_DISTANCE) {
 		breakFree(widget);
 		return false;
 	}
 	return BORDER_CONSTRAINTS;
-}
-
-function handleDrag(_event: Event, info: PanInfo, widget: Widget) {
-	if (draggingId !== widget.id) startTether(widget);
-	if (brokenFreeId === widget.id) return;
-
-	const absX = Math.abs(info.offset.x);
-	const absY = Math.abs(info.offset.y);
-	tension = Math.min(1, Math.max(absX, absY) / BREAK_DISTANCE);
-
-	if (absX >= absY && absX > 3) {
-		pullDir = info.offset.x > 0 ? 'right' : 'left';
-	} else if (absY > 3) {
-		pullDir = info.offset.y > 0 ? 'bottom' : 'top';
-	}
 }
 
 function clearDrag(widget?: Widget) {
@@ -424,7 +422,6 @@ async function handleKeydown(event: KeyboardEvent, widget: Widget, rowId: RowId)
 								onDragStart={() => {
 									if (draggingId !== widget.id) startTether(widget);
 								}}
-								onDrag={(event: Event, info: PanInfo) => handleDrag(event, info, widget)}
 								onDragEnd={() => clearDrag(widget)}
 								class={`relative flex cursor-grab rounded-lg select-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none ${SIZE_CLASSES[widget.size]}`}
 							>
